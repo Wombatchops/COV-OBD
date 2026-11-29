@@ -10,7 +10,7 @@ release 83 — Dashboards v10), with the Coastal Vintage logo and the coastalvin
 
 | File | What |
 |---|---|
-| `COV_Overall_Business_Dashboard_v1.html` | **The dashboard** (built; open it, or publish it as the claude.ai artifact) |
+| `COV_Overall_Business_Dashboard_v2.html` | **The dashboard** (built; open it, or publish it as the claude.ai artifact) |
 | `src/app_v1.html` | Page source (HTML/CSS/JS) — edit this, then build |
 | `src/cov_core_v1.js` | Pure logic: account filter, Xero fetch plan, P&L and timesheet parsers, hours, forecast |
 | `scripts/build_v1.mjs` | `node scripts/build_v1.mjs` → inlines the core and the logo into the built page |

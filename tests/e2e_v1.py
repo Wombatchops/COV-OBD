@@ -4,7 +4,7 @@ import json, math, os, sys, random
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = 'file://' + os.path.join(ROOT, 'COV_Overall_Business_Dashboard_v1.html')
+PAGE = 'file://' + os.path.join(ROOT, 'COV_Overall_Business_Dashboard_v2.html')
 OUT = os.path.join(ROOT, '.cache'); os.makedirs(OUT, exist_ok=True)
 
 MOCK = r"""

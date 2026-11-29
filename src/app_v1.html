@@ -162,7 +162,7 @@ table.grid td.r,table.grid th.r{text-align:right;font-variant-numeric:tabular-nu
 <header class="top">
   <img src="%%LOGO_WHITE%%" alt="Coastal Vintage">
   <div class="tt"><h1>Overall Business Dashboard <span class="pill" id="ver"></span></h1>
-    <div class="sub">Coastal Vintage + Coast Imports · Design Process left out · <a href="#" id="vhist" style="color:#d6e0ee">version history</a></div></div>
+    <div class="sub">Coastal Vintage + Coast Imports · <a href="#" id="vhist" style="color:#d6e0ee">version history</a></div></div>
   <div class="sp"></div>
   <span class="sub" id="xstat"></span>
   <button class="hbtn solid" id="xfetch" style="display:none">↻ Fetch from Xero</button>
@@ -181,8 +181,9 @@ table.grid td.r,table.grid th.r{text-align:right;font-variant-numeric:tabular-nu
 /* =================================================================================================================
    COV Overall Business Dashboard — page code. Everything below uses the COV CORE v1 block above.
    ================================================================================================================= */
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const VERSIONS = [
+  [2, '29 Nov 2026', 'Header: “Design Process left out” removed from the subtitle.'],
   [1, '29 Nov 2026', 'First version, from the DP Overall Business Dashboard (release 83) setout: Weekly + Monthly dashboards for Coastal Vintage + Coast Imports from live Xero (by account) and a class-filtered P&L upload; staff hours from Xero Payroll timesheets (CSV / SharePoint); Coastal Vintage logo and colours.'],
 ];
 const LS_KEY = 'covObd_v1', LS_TS = 'covObd_ts_v1';
