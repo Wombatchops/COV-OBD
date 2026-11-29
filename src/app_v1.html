@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COV Overall Business Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap">
+<style>
+/* VOICE: a shop owner's weekly ledger — calm, exact, numbers first.
+   IDEA: the DP Overall Business Dashboard's setout (header, tabs, tiles, charts, month table) dressed as Coastal Vintage.
+   PICTURE: the Revenue-by-week chart under the KPI tiles; the mermaid logo on the brand-blue header.
+   COLOUR and TYPE: coastalvintage.com.au — blue #18478a, deep teal #103a3a, cream #f4f1e9, terracotta #c25b41;
+     Libre Baskerville headings, Instrument Sans body (the site's own pair).
+   LAYOUT: header + tabs, toolbar, KPI tiles, 2-column chart grid, notes; Inputs page of tiles. */
+:root{
+  --blue:#18478a; --blue-deep:#123766; --blue-soft:#e3eaf4; --teal:#103a3a; --teal-mid:#3f7d77;
+  --cream:#f4f1e9; --cream2:#f6f6f0; --paper:#f4f1e9; --panel:#ffffff; --panel-alt:#faf8f3;
+  --line:#e2ddd0; --line-strong:#c9c2b1; --ink:#1d2328; --ink-soft:#4a5158; --ink-faint:#80868c;
+  --terra:#c25b41; --terra-soft:#f6ddd5; --green:#279a4b; --green-soft:#d9efe0; --gold:#f1b824; --gold-soft:#fbf0cf;
+  --unconf:#1f5fbf; --unconf-soft:#dce8f8;
+  --radius:6px; --font:'Instrument Sans',-apple-system,'Segoe UI',Arial,sans-serif; --serif:'Libre Baskerville',Georgia,'Times New Roman',serif;
+  --mono:ui-monospace,'SFMono-Regular',Consolas,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--font)}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font-family:var(--font)}
+button{cursor:pointer}
+/* header (DP setout: logo on the brand colour, title + version left, actions right) */
+header.top{background:var(--blue);color:#fff;display:flex;align-items:center;gap:18px;padding:10px 20px;flex-wrap:wrap}
+header.top img{height:58px;width:auto;display:block}
+header.top .tt{display:flex;flex-direction:column;gap:2px}
+header.top h1{font:700 19px/1.15 var(--serif);letter-spacing:.01em}
+header.top .sub{font-size:12px;color:#d6e0ee}
+header.top .pill{font-family:var(--mono);font-size:11px;padding:1px 7px;border:1px solid rgba(255,255,255,.45);border-radius:3px;margin-left:6px}
+header.top .sp{flex:1}
+.hbtn{font-size:12px;font-weight:600;padding:6px 12px;border-radius:4px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;white-space:nowrap}
+.hbtn:hover{background:rgba(255,255,255,.14)}
+.hbtn:disabled{opacity:.45;cursor:default}
+.hbtn.solid{background:#fff;color:var(--blue);border-color:#fff}
+nav.tabs{display:flex;gap:2px;padding:0 20px;background:var(--blue-deep)}
+nav.tabs button{padding:10px 20px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:transparent;color:#b9c9e0;border:none;border-bottom:3px solid transparent}
+nav.tabs button.on{color:#fff;border-bottom-color:var(--gold)}
+#banner{display:none;background:var(--gold-soft);border-bottom:1px solid #e8d08a;padding:7px 20px;font-size:12.5px}
+#banner.show{display:block}
+.wrap{padding:14px 20px 48px;max-width:1600px;margin:0 auto}
+/* toolbar */
+.bar{background:var(--teal);color:#eef5f4;border-radius:var(--radius);padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.bar h2{font:700 16px var(--serif);margin-right:4px}
+.ctl{display:flex;align-items:center;gap:6px}
+.ctl-l{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a9c9c5}
+.bar .hbtn{border-color:rgba(255,255,255,.4)}
+.hsel,.hdate{font-size:12.5px;padding:5px 7px;border-radius:4px;border:1px solid rgba(255,255,255,.4);background:#1d4c4b;color:#fff}
+.hdate::-webkit-calendar-picker-indicator{filter:invert(1)}
+.hchk{display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap}
+.spacer{flex:1}
+/* KPI tiles */
+.kpi-card{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);padding:16px 20px;margin-top:12px}
+.kpi-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.kpi-head h2{font:700 15px var(--serif);color:var(--blue)}
+.kpi-head .asof{margin-left:auto;font-size:12px;color:var(--ink-soft)}
+.kpi-grid{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.tile{background:var(--panel-alt);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;flex:1 1 230px;min-width:220px}
+.tile.comm{flex:2.4 1 420px}
+.tile h3{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--teal);margin:0 0 6px}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0;border-top:1px solid var(--line)}
+.kv:first-of-type{border-top:none}
+.kv .k{font-size:13px;color:var(--ink-soft);flex:1 1 auto}
+.kv .k small{display:block;font-size:10.5px;color:var(--ink-faint)}
+.kv .v{font-size:17px;font-variant-numeric:tabular-nums;text-align:right;padding:1px 6px;border-radius:3px;white-space:nowrap;color:#000}
+.kv .v.big{font-size:19px;font-weight:600}
+.good{background:var(--green-soft)} .bad{background:var(--terra-soft)}
+.unconf{color:var(--unconf)!important;background:var(--unconf-soft)!important}
+.na{color:var(--ink-faint)!important;font-size:14px!important}
+/* panels, notes */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-top:12px;font-size:13px}
+.panel h3{font:700 14px var(--serif);color:var(--blue);margin-bottom:8px}
+.panel.blue{background:#f3f7fd;border-color:#b9cfe6}
+.panel ul{margin:4px 0 0 18px;padding:0}.panel li{margin-bottom:4px}
+.sec-head{display:flex;align-items:center;gap:8px}
+.tog{border:1px solid var(--blue);background:var(--blue);color:#fff;width:20px;height:20px;border-radius:3px;font-size:13px;font-weight:700;line-height:1;padding:0;flex:none}
+.collapsed>:not(.sec-head):not(.kpi-head){display:none!important}
+.btn{font-size:12px;font-weight:600;padding:5px 11px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;color:var(--blue);white-space:nowrap}
+.btn:hover{background:var(--blue-soft);border-color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:var(--blue-deep)}
+.btn:disabled{opacity:.5;cursor:default}
+table.notes{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:4px}
+table.notes td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+table.notes tr:first-child td{border-top:none}
+table.notes td.n{width:24px;color:var(--ink-faint);text-align:center;font-family:var(--mono)}
+table.notes td.x{width:56px;text-align:right;white-space:nowrap}
+table.notes textarea{width:100%;min-height:36px;font-size:12.5px;padding:4px 6px;border:1px solid var(--blue);border-radius:3px}
+.note-text{white-space:pre-line}
+.tag{display:inline-block;font-size:9.5px;font-weight:700;padding:0 5px;border-radius:3px;margin-right:5px;vertical-align:1px}
+.tag.auto{background:var(--blue-soft);color:var(--blue);border:1px solid #b9cbe3}
+.tag.mine{background:var(--gold-soft);color:#7a5a00;border:1px solid #e8d08a}
+.ib{border:none;background:none;color:var(--blue);font-size:14px;padding:1px 4px}
+.ib.del{color:var(--terra)}
+/* charts */
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.chart-card{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);padding:14px 18px 10px;position:relative}
+.chart-card h3{font:700 14px var(--serif);color:var(--ink);margin-bottom:6px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink-soft);margin-bottom:4px}
+.lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px}
+.sw.ln{height:3px}
+.sw.dash{height:0;border-top:2px dashed currentColor;width:16px}
+.chart-box{position:relative;height:250px}
+.chart-box svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chart-note{font-size:11px;color:var(--ink-faint);margin-top:2px}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line-strong);border-radius:4px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;z-index:5;line-height:1.45;display:none}
+/* month table */
+.mt-wrap{overflow-x:auto;margin-top:4px}
+table.mt{border-collapse:collapse;font-size:12.5px;width:100%;min-width:1200px}
+table.mt th{font-size:10.5px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.03em;padding:5px 6px;text-align:right;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+table.mt th.grp{text-align:center;background:var(--panel-alt);color:var(--teal)}
+table.mt td{padding:4px 6px;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);white-space:nowrap}
+table.mt td.l{text-align:left;font-weight:600;padding-right:14px}
+table.mt tr.minor td{color:var(--ink-faint);font-size:11.5px}
+table.mt tr.tot td{font-weight:700}
+table.mt td.sum{background:var(--panel-alt);font-weight:600}
+table.mt .sel{background:var(--gold-soft)}
+table.mt td.gap,table.mt th.gap{width:10px;padding:0;border:none}
+select.fy{font:inherit;font-weight:700;color:var(--blue);background:var(--blue-soft);border:1px solid #b9cbe3;border-radius:4px;padding:1px 4px}
+.fy-vs{font:500 12px var(--font);color:var(--ink-soft);margin-left:8px}
+/* inputs page */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;margin-top:12px}
+.itile{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);padding:14px 16px}
+.itile h3{font:700 14px var(--serif);color:var(--blue);display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.st{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:10px;text-transform:uppercase;letter-spacing:.04em}
+.st.ok{background:var(--green-soft);color:#17663a}.st.no{background:var(--terra-soft);color:#8a3320}.st.part{background:var(--gold-soft);color:#7a5a00}
+.itile p,.itile li{font-size:12.5px;color:var(--ink-soft);margin-top:6px}
+.itile ol,.itile ul{margin:4px 0 0 18px;padding:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.drop{border:1.5px dashed var(--line-strong);border-radius:5px;padding:10px;text-align:center;font-size:12px;color:var(--ink-faint);margin-top:10px}
+.drop.over{border-color:var(--blue);background:var(--blue-soft)}
+table.grid{border-collapse:collapse;font-size:12.5px;width:100%;margin-top:8px}
+table.grid th,table.grid td{padding:4px 8px 4px 0;text-align:left;border-bottom:1px solid var(--line)}
+table.grid td.r,table.grid th.r{text-align:right;font-variant-numeric:tabular-nums}
+.inp{font-size:14px;padding:5px 8px;border:1px solid var(--line-strong);border-radius:4px;width:110px;text-align:right}
+.err{color:var(--terra);font-weight:600}
+.okt{color:#17663a;font-weight:600}
+.muted{color:var(--ink-faint)}
+.empty{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:40px 20px;text-align:center;color:var(--ink-soft);margin-top:12px;line-height:1.6}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--teal);color:#fff;padding:9px 16px;border-radius:5px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;z-index:50;max-width:90vw}
+#busy{position:fixed;inset:0;background:rgba(16,58,58,.25);display:none;align-items:center;justify-content:center;z-index:40}
+#busy.show{display:flex}
+#busy div{background:#fff;border-radius:8px;padding:18px 24px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2);display:flex;gap:12px;align-items:center}
+#busy i{width:18px;height:18px;border:3px solid var(--blue-soft);border-top-color:var(--blue);border-radius:50%;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#busy i{animation:none}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:60}
+.modal>div{background:#fff;border-radius:8px;padding:18px 20px;width:min(640px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.modal textarea{width:100%;height:220px;font:12px var(--mono);margin-top:8px}
+@media (max-width:1100px){.charts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){header.top img{height:42px}.wrap{padding:10px}.tiles{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="%%LOGO_WHITE%%" alt="Coastal Vintage">
+  <div class="tt"><h1>Overall Business Dashboard <span class="pill" id="ver"></span></h1>
+    <div class="sub">Coastal Vintage + Coast Imports · Design Process left out · <a href="#" id="vhist" style="color:#d6e0ee">version history</a></div></div>
+  <div class="sp"></div>
+  <span class="sub" id="xstat"></span>
+  <button class="hbtn solid" id="xfetch" style="display:none">↻ Fetch from Xero</button>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="weekly">Weekly</button><button data-tab="monthly">Monthly</button><button data-tab="inputs">Inputs</button>
+</nav>
+<div id="banner"></div>
+<div class="wrap" id="app"></div>
+<div id="toast"></div>
+<div id="busy"><div><i></i><span id="busyTxt">Working…</span></div></div>
+<script>
+{
+/*%%CORE%%*/
+
+/* =================================================================================================================
+   COV Overall Business Dashboard — page code. Everything below uses the COV CORE v1 block above.
+   ================================================================================================================= */
+const APP_VERSION = 1;
+const VERSIONS = [
+  [1, '29 Nov 2026', 'First version, from the DP Overall Business Dashboard (release 83) setout: Weekly + Monthly dashboards for Coastal Vintage + Coast Imports from live Xero (by account) and a class-filtered P&L upload; staff hours from Xero Payroll timesheets (CSV / SharePoint); Coastal Vintage logo and colours.'],
+];
+const LS_KEY = 'covObd_v1', LS_TS = 'covObd_ts_v1';
+const XERO_SERVER = 'Xero', SP_SERVER = 'Microsoft 365';
+const XERO_TOOLS = ['get_connected_organisations', 'get_profit_and_loss'];
+const SP_TOOLS = ['sharepoint_search', 'read_resource'];
+const TS_FILE = 'COV_Timesheets_v1.csv';
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/* ---------- state ---------- */
+const DEF = { tab: 'weekly', xero: { weeks: {}, months: {} }, pnlUpload: null, staffChoices: {}, targets: {}, ui: { range: 'fy', showLY: true, collapsed: {} }, notes: { weeks: {}, months: {} }, hidden: {}, sp: {} };
+let S = load();
+let TS = loadTs();   // { name, storedAt, via, entries, layout, problems }
+function load(){ try { const o = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (o) return Object.assign({}, DEF, o, { ui: Object.assign({}, DEF.ui, o.ui || {}), xero: Object.assign({ weeks: {}, months: {} }, o.xero || {}), notes: Object.assign({ weeks: {}, months: {} }, o.notes || {}) }); } catch (e) {} return JSON.parse(JSON.stringify(DEF)); }
+function loadTs(){ try { return JSON.parse(localStorage.getItem(LS_TS) || 'null'); } catch (e) { return null; } }
+function save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { toast('Couldn’t save in this browser: ' + e.message); } }
+function saveTs(){ try { if (TS) localStorage.setItem(LS_TS, JSON.stringify(TS)); else localStorage.removeItem(LS_TS); } catch (e) { toast('Timesheets too large to keep in this browser: ' + e.message); } }
+
+/* ---------- formatting ---------- */
+const fm = (v, d) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-AU', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 });
+const fk = (v) => v == null || !isFinite(v) ? '—' : Math.abs(v) >= 1e6 ? (v < 0 ? '−' : '') + '$' + (Math.abs(v) / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v < 0 ? '−' : '') + '$' + (Math.abs(v) / 1e3).toFixed(1) + 'k' : fm(v);
+const fp = (v, d) => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d == null ? 1 : d) + '%';
+const fh = (v) => v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('en-AU') + ' h';
+const chg = (a, b) => a == null || b == null || !b ? null : (a - b) / Math.abs(b);
+const fchg = (c) => c == null ? '' : (c >= 0 ? '+' : '−') + Math.abs(c * 100).toFixed(1) + '%';
+const dLong = (iso) => { const d = covParseIso(iso); return d ? d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'; };
+const dShort = (iso) => { const d = covParseIso(iso); return d ? d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''; };
+const when = (t) => t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+const todayIso = () => covIso(new Date());
+
+/* ---------- ui helpers ---------- */
+let toastT;
+function toast(m){ const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, 6000); }
+function busy(m){ $('#busyTxt').textContent = m; $('#busy').classList.add('show'); }
+function unbusy(){ $('#busy').classList.remove('show'); }
+function modal(html, wire){ const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div>${html}</div>`; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); if (wire) wire(m); return m; }
+async function copyText(t){ try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch (e) { modal(`<h3>Copy this text</h3><textarea readonly>${esc(t)}</textarea><div class="row"><button class="btn" data-close>Close</button></div>`); } }
+
+/* ---------- data views ---------- */
+let HX = null;   // hours index, rebuilt when timesheets / staff choices change
+function hoursIdx(){ if (!HX) HX = covHoursIndex(TS ? TS.entries : [], S.staffChoices); return HX; }
+function weekFig(k){ const w = S.xero.weeks[k]; return w && w.sum ? Object.assign({}, w.sum, { partial: !!w.partial }) : null; }
+function weekKeys(){ return Object.keys(S.xero.weeks).filter((k) => S.xero.weeks[k] && S.xero.weeks[k].sum).sort(); }
+const lyWeek = (k) => covIso(covAddDays(covParseIso(k), -364));
+function monthFig(ym){ return covMonthFigures(ym, S.xero.months, S.pnlUpload); }
+function monthKeys(){ const ks = new Set(Object.keys(S.xero.months)); if (S.pnlUpload && !S.pnlUpload.rejected) Object.keys(S.pnlUpload.months || {}).forEach((k) => ks.add(k)); return [...ks].filter((k) => k <= covYmOf(todayIso())).sort(); }
+const hasData = () => weekKeys().length > 0 || monthKeys().length > 0;
+
+/* ---------- charts (SVG, real pixel size, redrawn on resize) ---------- */
+const C = { cov: '#18478a', coi: '#3f7d77', ly: '#c25b41', line: '#103a3a', gold: '#d9a21b', grid: '#e7e2d6', hours: '#9fb4d3', leave: '#e2c27a' };
+const charts = [];
+const chartRO = new ResizeObserver((es) => es.forEach((e) => { const c = charts.find((x) => x.box === e.target); if (c) drawChart(c); }));
+function chart(card, spec){
+  const box = $('.chart-box', card), lg = $('.lg', card);
+  lg.innerHTML = spec.bars.concat(spec.lines || []).map((s) => `<span><i class="sw ${s.type === 'line' ? (s.dash ? 'dash' : 'ln') : ''}" style="${s.dash ? 'color' : 'background'}:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  const c = { box, spec }; charts.push(c); chartRO.observe(box); drawChart(c);
+}
+function drawChart(c){
+  const { box, spec } = c, W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const n = spec.labels.length, padL = 58, padR = 10, padT = 10, padB = 34, iw = W - padL - padR, ih = H - padT - padB;
+  const stacks = {};
+  spec.bars.forEach((b) => b.values.forEach((v, i) => { const k = (b.stack || b.name) + '|' + i; stacks[k] = (stacks[k] || 0) + (v || 0); }));
+  const vals = Object.values(stacks).concat(...(spec.lines || []).map((l) => l.values.filter((v) => v != null)));
+  let max = Math.max(0, ...vals.filter(isFinite)), min = Math.min(0, ...vals.filter(isFinite));
+  if (spec.yMax != null) max = Math.max(max, spec.yMax);
+  if (max === min) max = min + 1;
+  const step = niceStep((max - min) / 5); max = Math.ceil(max / step) * step; min = Math.floor(min / step) * step;
+  const y = (v) => padT + ih - (v - min) / (max - min) * ih, bw = iw / Math.max(n, 1), x = (i) => padL + bw * i + bw / 2;
+  const fy = spec.fmt || fk;
+  let g = '';
+  for (let v = min; v <= max + step / 2; v += step) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="${C.grid}"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#80868c">${esc(fy(v))}</text>`;
+  const groups = [...new Set(spec.bars.map((b) => b.stack || b.name))], gw = bw * 0.72 / Math.max(groups.length, 1);
+  const base = {};
+  spec.bars.forEach((b) => {
+    const gi = groups.indexOf(b.stack || b.name);
+    b.values.forEach((v, i) => {
+      if (v == null || !v) return;
+      const k = gi + '|' + i, b0 = base[k] || 0, x0 = padL + bw * i + bw * 0.14 + gi * gw;
+      const yt = y(b0 + Math.max(v, 0)), yb = y(b0 + Math.min(v, 0));
+      g += `<rect x="${x0}" y="${Math.min(yt, yb)}" width="${Math.max(gw - 1, 1)}" height="${Math.max(Math.abs(yb - yt), 0.5)}" fill="${(b.colors && b.colors[i]) || b.color}" ${b.hatch && b.hatch[i] ? 'opacity=".45"' : ''}/>`;
+      base[k] = b0 + v;
+    });
+  });
+  (spec.lines || []).forEach((l) => {
+    let d = '', on = false;
+    l.values.forEach((v, i) => { if (v == null || !isFinite(v)){ on = false; return; } d += (on ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); on = true; });
+    g += `<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5"/><path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" ${l.dash ? 'stroke-dasharray="5 4"' : ''}/>`;
+    l.values.forEach((v, i) => { if (v != null && isFinite(v) && n <= 26) g += `<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="${l.color}"/>`; });
+  });
+  const every = Math.ceil(n / Math.max(1, Math.floor(iw / 46)));
+  spec.labels.forEach((lb, i) => { if (i % every === 0 || (i === n - 1 && (n - 1) % every >= every / 2 + 0.5) || (i === n - 1 && every === 1)) g += `<text x="${x(i)}" y="${H - padB + 15}" text-anchor="middle" font-size="11" fill="#4a5158">${esc(lb)}</text>`; });
+  if (spec.sel != null && spec.sel >= 0) g = `<rect x="${padL + bw * spec.sel}" y="${padT}" width="${bw}" height="${ih}" fill="#fbf0cf"/>` + g;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(spec.title || '')}">${g}<rect class="hov" x="${padL}" y="${padT}" width="${iw}" height="${ih}" fill="transparent"/></svg><div class="tip"></div>`;
+  const tip = $('.tip', box), hov = $('.hov', box);
+  hov.addEventListener('mousemove', (e) => {
+    const r = box.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left - padL) / bw)));
+    const rows = spec.bars.concat(spec.lines || []).map((s) => s.values[i] == null ? '' : `<div><i class="sw" style="background:${s.color}"></i> ${esc(s.name)}: <b>${esc((spec.tipFmt || spec.fmt || fm)(s.values[i]))}</b></div>`).join('');
+    tip.innerHTML = `<b>${esc((spec.tipLabels || spec.labels)[i])}</b>${rows}${spec.tipExtra ? spec.tipExtra(i) : ''}`;
+    tip.style.display = 'block';
+    const tx = e.clientX - r.left + 14; tip.style.left = (tx + tip.offsetWidth > W ? e.clientX - r.left - tip.offsetWidth - 14 : tx) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 20) + 'px';
+  });
+  hov.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+}
+function niceStep(r){ const p = Math.pow(10, Math.floor(Math.log10(r || 1))), f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+const card = (id, title, note) => `<div class="chart-card coll" data-sec="${id}" id="${id}"><h3 class="sec-head">${secTog(id)}${esc(title)}</h3><div class="lg"></div><div class="chart-box"></div>${note ? `<div class="chart-note">${note}</div>` : ''}</div>`;
+const isColl = (id) => S.ui.collapsed[id] != null ? !!S.ui.collapsed[id] : id === 'defs';   // Definitions start closed
+const secTog = (id) => `<button class="tog" data-tog="${id}" title="Show / hide">${isColl(id) ? '+' : '−'}</button>`;
+
+/* ---------- tile helpers ---------- */
+function kv(k, v, cls, sub, title){ return `<div class="kv"><span class="k">${k}${sub ? `<small>${sub}</small>` : ''}</span><span class="v ${cls || ''}" ${title ? `title="${esc(title)}"` : ''}>${v}</span></div>`; }
+const cmpCls = (a, b, partial) => partial ? 'unconf' : a == null || b == null ? '' : a >= b ? 'good' : 'bad';
+
+/* ---------- commentary (auto lines + your notes; per week / month) ---------- */
+function notesPanel(kind, key, autos){
+  const mine = ((S.notes[kind] || {})[key]) || [], hid = (S.hidden[kind + '|' + key]) || [];
+  const rows = autos.map((t, i) => ({ t, auto: true, i })).filter((r) => !hid.includes(r.i)).concat(mine.map((t, i) => ({ t, i })));
+  return `<div class="tile comm"><h3 class="sec-head" style="justify-content:space-between">Commentary <span style="display:flex;gap:6px"><button class="btn primary" data-note-add>Add note</button><button class="btn" data-note-copy title="Copy this ${kind === 'weeks' ? 'week' : 'month'}’s commentary">Copy</button></span></h3>
+    ${rows.length ? `<table class="notes">${rows.map((r, j) => `<tr><td class="n">${j + 1}</td><td class="note-text">${r.auto ? '<span class="tag auto">AUTO</span>' : '<span class="tag mine">NOTE</span>'}${esc(r.t)}</td><td class="x">${r.auto ? `<button class="ib" data-auto-hide="${r.i}" title="Hide this line">✕</button>` : `<button class="ib" data-note-edit="${r.i}" title="Edit">✎</button><button class="ib del" data-note-del="${r.i}" title="Delete">✕</button>`}</td></tr>`).join('')}</table>` : '<div class="muted">No commentary yet.</div>'}
+    ${hid.length ? `<div style="margin-top:6px;font-size:12px">${hid.length} auto line${hid.length > 1 ? 's' : ''} hidden <button class="btn" data-auto-show>↺ Show</button></div>` : ''}</div>`;
+}
+function wireNotes(kind, key, autos){
+  const list = () => ((S.notes[kind] || (S.notes[kind] = {}))[key]) || (S.notes[kind][key] = []);
+  const edit = (i) => {
+    const m = modal(`<h3 style="font:700 15px var(--serif);color:var(--blue)">${i == null ? 'Add note' : 'Edit note'}</h3><textarea id="nt" style="height:120px;font:13px var(--font)">${i == null ? '' : esc(list()[i])}</textarea><div class="row"><button class="btn primary" id="ns">Save</button><button class="btn" data-close>Cancel</button></div>`);
+    $('#nt', m).focus();
+    $('#ns', m).onclick = () => { const t = $('#nt', m).value.trim(); if (t){ if (i == null) list().push(t); else list()[i] = t; save(); } m.remove(); render(); };
+  };
+  $$('[data-note-add]').forEach((b) => { b.onclick = () => edit(null); });
+  $$('[data-note-edit]').forEach((b) => { b.onclick = () => edit(+b.dataset.noteEdit); });
+  $$('[data-note-del]').forEach((b) => { b.onclick = () => {
+    const i = +b.dataset.noteDel, m = modal(`<p>Delete this note?</p><p class="muted" style="margin-top:6px">${esc(list()[i])}</p><div class="row"><button class="btn primary" id="dy">Delete</button><button class="btn" data-close>Keep</button></div>`);
+    $('#dy', m).onclick = () => { list().splice(i, 1); save(); m.remove(); render(); };
+  }; });
+  const hk = kind + '|' + key;
+  $$('[data-auto-hide]').forEach((b) => { b.onclick = () => { (S.hidden[hk] || (S.hidden[hk] = [])).push(+b.dataset.autoHide); save(); render(); }; });
+  $$('[data-auto-show]').forEach((b) => { b.onclick = () => { delete S.hidden[hk]; save(); render(); }; });
+  $$('[data-note-copy]').forEach((b) => { b.onclick = () => copyText(autos.concat(list()).map((t) => '• ' + t).join('\n')); });
+}
+function leaveLines(bag, total){
+  if (!bag || !bag.l) return [];
+  const out = [`Staff leave ${fp(total ? bag.l / total : null)} — ${fh(bag.l)} of ${fh(total)}`];
+  Object.keys(bag.leave).sort().forEach((kind) => { const who = Object.entries(bag.leave[kind]).sort((a, b) => b[1] - a[1]).map(([n, h]) => `${n} (${fh(h)})`).join(', '); const h = Object.values(bag.leave[kind]).reduce((a, b) => a + b, 0); out[0] += `\n• ${kind} ${fp(total ? h / total : null)} — ${who}`; });
+  return out;
+}
+
+/* ================================================================== WEEKLY */
+const RANGES = [['fy', 'Financial year to date'], ['13', 'Last 13 weeks'], ['26', 'Last 26 weeks'], ['52', 'Last 52 weeks']];
+function renderWeekly(app){
+  const keys = weekKeys();
+  if (!keys.length){ app.innerHTML = emptyHtml('weekly'); wireEmpty(); return; }
+  const finished = keys.filter((k) => !S.xero.weeks[k].partial);
+  let W = S.ui.week && keys.includes(S.ui.week) ? S.ui.week : (finished[finished.length - 1] || keys[keys.length - 1]);
+  const HI = hoursIdx(), cur = weekFig(W), ly = weekFig(lyWeek(W)), hw = HI.weeks[W];
+  const i13 = keys.indexOf(W), last13 = keys.slice(Math.max(0, i13 - 12), i13 + 1).map(weekFig);
+  const avg13 = last13.length ? last13.reduce((a, f) => a + f.revenue, 0) / last13.length : null;
+  const fy = covFyOf(W), fyKeys = keys.filter((k) => covFyOf(k) === fy && k <= W);
+  const ytd = covAdd(fyKeys.map(weekFig)), lyKeys = fyKeys.map(lyWeek), lyYtd = covAdd(lyKeys.map(weekFig).filter(Boolean)), lyMissing = lyKeys.filter((k) => !weekFig(k)).length;
+  const F = {}; keys.forEach((k) => { F[k] = weekFig(k); });
+  const fc = covForecastFy(F, finished.includes(W) ? finished : keys, W);
+  const lyFull = covAdd(keys.filter((k) => covFyOf(k) === fy - 1).map(weekFig));
+  const hYtd = fyKeys.reduce((a, k) => a + ((HI.weeks[k] || {}).w || 0), 0);
+  const rph = hw && hw.w ? cur.revenue / hw.w : null, lyH = HI.weeks[lyWeek(W)], lyRph = lyH && lyH.w && ly ? ly.revenue / lyH.w : null;
+  const T = S.targets || {};
+  const autos = [];
+  autos.push(`Revenue ${fm(cur.revenue)} (Coastal Vintage ${fm(cur.cov)}, Coast Imports ${fm(cur.coi)})${ly ? ` vs ${fm(ly.revenue)} the same week last year (${fchg(chg(cur.revenue, ly.revenue))})` : ''}; 13-week average ${fm(avg13)}.`);
+  autos.push(`Gross margin ${fp(cur.gpPct)} — gross profit ${fm(cur.gp)} on cost of sales ${fm(cur.cos)}${ly ? `; last year ${fp(ly.gpPct)}` : ''}.`);
+  if (hw) autos.push(`Staff hours ${fh(hw.w)} worked${hw.l ? ` + ${fh(hw.l)} leave` : ''}; revenue per hour worked ${fm(rph, 2)}.`);
+  leaveLines(hw, hw && hw.t).forEach((t) => autos.push(t));
+  if (ytd && lyYtd && !lyMissing) autos.push(`FY to date ${fm(ytd.revenue)} vs ${fm(lyYtd.revenue)} the same weeks last FY (${fchg(chg(ytd.revenue, lyYtd.revenue))}).`);
+
+  // chart range
+  const rk = S.ui.range === 'fy' ? keys.filter((k) => covFyOf(k) === fy && k <= W) : keys.filter((k) => k <= W).slice(-(+S.ui.range));
+  const lbl = rk.map((k) => dShort(k)), sel = rk.indexOf(W), showLY = S.ui.showLY;
+  const sumNote = cur.partial ? `<span class="tag" style="background:var(--unconf-soft);color:var(--unconf)">WEEK TO DATE</span> Monday to ${dLong(S.xero.weeks[W].end)}` : '';
+  app.innerHTML = `
+  <div class="bar">
+    <h2>Weekly Dashboard</h2>
+    <div class="ctl"><span class="ctl-l">Week</span>
+      <button class="hbtn" id="wp" ${keys.indexOf(W) <= 0 ? 'disabled' : ''} title="Previous week (←)">◀</button>
+      <input type="date" class="hdate" id="wd" value="${W > todayIso() ? todayIso() : W}" max="${todayIso()}" title="Any date: its Monday–Sunday week is shown">
+      <button class="hbtn" id="wn" ${keys.indexOf(W) >= keys.length - 1 ? 'disabled' : ''} title="Next week (→)">▶</button>
+      <button class="hbtn" id="wl">Latest</button></div>
+    <div class="ctl"><span class="ctl-l">Charts</span><select class="hsel" id="rng">${RANGES.map(([k, l]) => `<option value="${k}" ${S.ui.range === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <label class="hchk"><input type="checkbox" id="sly" ${showLY ? 'checked' : ''}> Same weeks 12 months earlier</label>
+    <span class="spacer"></span><button class="hbtn" id="call">Collapse / expand all</button>
+  </div>
+  <div class="kpi-card coll" data-sec="wk-kpi"><div class="kpi-head sec-head">${secTog('wk-kpi')}<h2>Week ending ${dLong(W)}</h2> ${sumNote}<span class="asof">Mon ${dShort(S.xero.weeks[W].start)} – Sun ${dShort(W)} · ${covFyLong(fy)}</span></div>
+    <div class="kpi-grid">
+      <div class="tile"><h3>Revenue</h3>
+        ${kv('This week', fm(cur.revenue), 'big ' + cmpCls(cur.revenue, ly && ly.revenue, cur.partial), ly ? `same week last year ${fm(ly.revenue)} (${fchg(chg(cur.revenue, ly.revenue))})` : 'no last-year week yet')}
+        ${kv('Coastal Vintage', fm(cur.cov))}${kv('Coast Imports', fm(cur.coi))}
+        ${kv('13-week average', fm(avg13), '', `${last13.length} weeks to this one`)}
+        ${T.weekRevenue ? kv('Weekly target', fm(+T.weekRevenue), cmpCls(cur.revenue, +T.weekRevenue, cur.partial)) : ''}</div>
+      <div class="tile"><h3>Gross profit</h3>
+        ${kv('Gross profit', fm(cur.gp), cmpCls(cur.gp, ly && ly.gp, cur.partial))}
+        ${kv('Gross margin', fp(cur.gpPct), T.gpPct ? cmpCls(cur.gpPct, T.gpPct / 100, cur.partial) : cmpCls(cur.gpPct, ly && ly.gpPct, cur.partial), T.gpPct ? `target ${T.gpPct}%` : ly ? `last year ${fp(ly.gpPct)}` : '')}
+        ${kv('Cost of sales', fm(cur.cos), '', 'stock, freight, packaging, workshop')}
+        ${kv('FY to date margin', fp(ytd && ytd.gpPct), '', lyYtd ? `same weeks last FY ${fp(lyYtd.gpPct)}` : '')}</div>
+      <div class="tile"><h3>Staff hours</h3>
+        ${hw ? kv('Hours worked', fh(hw.w), '', hw.l ? `+ ${fh(hw.l)} leave` : 'no leave') + kv('Revenue / hour worked', fm(rph, 2), T.revPerHour ? cmpCls(rph, +T.revPerHour) : cmpCls(rph, lyRph), T.revPerHour ? `target ${fm(+T.revPerHour, 2)}` : lyRph ? `last year ${fm(lyRph, 2)}` : '') + kv('Gross profit / hour', fm(hw.w ? cur.gp / hw.w : null, 2)) + kv('Staff this week', Object.values(hw.people).filter((p) => p.w).length)
+              : kv('Hours worked', 'no timesheets', 'na', TS ? 'none for this week in the file' : 'Inputs › Staff timesheets')}</div>
+      <div class="tile"><h3>Financial year</h3>
+        ${kv(`${covFyLong(fy)} to date`, fm(ytd && ytd.revenue), cmpCls(ytd && ytd.revenue, lyYtd && !lyMissing ? lyYtd.revenue : null), lyYtd && !lyMissing ? `same weeks last FY ${fm(lyYtd.revenue)} (${fchg(chg(ytd.revenue, lyYtd.revenue))})` : lyMissing ? `${lyMissing} last-FY weeks not fetched` : '')}
+        ${kv('Forecast FY revenue', fm(fc.forecast), 'unconf', 'estimate: FY to date + weeks left × 13-week average', `${fm(fc.ytd)} + ${fc.weeksLeft} weeks × ${fm(fc.avg13)}`)}
+        ${kv('Annualised run rate', fm(fc.arr), '', '13-week average × 52')}
+        ${kv(`Last FY (${covFyLong(fy - 1)})`, fm(lyFull && lyFull.revenue), '', lyFull ? `${lyFull.n} weeks` : 'not fetched')}
+        ${hYtd ? kv('Hours worked FY to date', fh(hYtd)) : ''}</div>
+      ${notesPanel('weeks', W, autos)}
+    </div></div>
+  <div class="charts">
+    ${card('ch-rev', 'Revenue by week')}${card('ch-gp', 'Gross margin %')}
+    ${card('ch-hrs', 'Staff hours', TS ? 'Hours worked, with leave stacked on top. Hover a week for its revenue per hour worked.' : 'Load the timesheets on Inputs to fill this chart.')}${card('ch-arr', 'Annualised revenue run rate')}
+  </div>
+  ${notesBlue(keys, W)}
+  ${defsPanel('weekly')}`;
+  wireCommon();
+  const lyv = (k, f) => { const x = weekFig(lyWeek(k)); return x ? f(x) : null; };
+  chart($('#ch-rev'), { labels: lbl, tipLabels: rk.map((k) => 'Week ending ' + dLong(k)), sel,
+    bars: [{ name: 'Coastal Vintage', color: C.cov, stack: 'r', values: rk.map((k) => F[k].cov) }, { name: 'Coast Imports', color: C.coi, stack: 'r', values: rk.map((k) => F[k].coi) }],
+    lines: [{ type: 'line', name: '13-week average', color: C.gold, values: rk.map((k) => { const i = keys.indexOf(k), L = keys.slice(Math.max(0, i - 12), i + 1); return L.reduce((a, x) => a + F[x].revenue, 0) / L.length; }) }].concat(showLY ? [{ type: 'line', dash: true, name: 'Same week last year', color: C.ly, values: rk.map((k) => lyv(k, (x) => x.revenue)) }] : []) });
+  chart($('#ch-gp'), { labels: lbl, sel, fmt: (v) => fp(v, 0), tipFmt: (v) => fp(v), tipLabels: rk.map((k) => 'Week ending ' + dLong(k)), bars: [],
+    lines: [{ type: 'line', name: 'Gross margin', color: C.cov, values: rk.map((k) => F[k].gpPct) }].concat(T.gpPct ? [{ type: 'line', dash: true, name: `Target ${T.gpPct}%`, color: C.gold, values: rk.map(() => T.gpPct / 100) }] : []).concat(showLY ? [{ type: 'line', dash: true, name: 'Same week last year', color: C.ly, values: rk.map((k) => lyv(k, (x) => x.gpPct)) }] : []) });
+  const hv = (k) => HI.weeks[k] || null;
+  chart($('#ch-hrs'), { labels: lbl, sel, fmt: (v) => Math.round(v) + ' h', tipFmt: (v) => fh(v), tipLabels: rk.map((k) => 'Week ending ' + dLong(k)),
+    bars: [{ name: 'Hours worked', color: C.cov, stack: 'h', values: rk.map((k) => (hv(k) || {}).w || null) }, { name: 'Leave', color: C.leave, stack: 'h', values: rk.map((k) => (hv(k) || {}).l || null) }],
+    lines: [], tipExtra: (i) => { const h = hv(rk[i]); return h && h.w ? `<div>Revenue / hour: <b>${fm(F[rk[i]].revenue / h.w, 2)}</b></div>` : ''; } });
+  chart($('#ch-arr'), { labels: lbl, sel, tipLabels: rk.map((k) => 'Week ending ' + dLong(k)),
+    bars: [{ name: 'Run rate (13-week avg × 52)', color: C.cov, values: rk.map((k) => { const i = keys.indexOf(k), L = keys.slice(Math.max(0, i - 12), i + 1); return L.reduce((a, x) => a + F[x].revenue, 0) / L.length * 52; }) }],
+    lines: (lyFull && lyFull.n >= 50 ? [{ type: 'line', dash: true, name: `${covFyLong(fy - 1)} revenue`, color: C.ly, values: rk.map(() => lyFull.revenue) }] : []).concat(showLY ? [{ type: 'line', name: 'Run rate a year earlier', color: C.line, values: rk.map((k) => { const lk = lyWeek(k), i = keys.indexOf(lk); if (i < 0) return null; const L = keys.slice(Math.max(0, i - 12), i + 1); return L.reduce((a, x) => a + F[x].revenue, 0) / L.length * 52; }) }] : []) });
+  const go = (k) => { S.ui.week = k; save(); render(); };
+  $('#wp').onclick = () => go(keys[keys.indexOf(W) - 1]);
+  $('#wn').onclick = () => go(keys[keys.indexOf(W) + 1]);
+  $('#wl').onclick = () => { S.ui.week = null; save(); render(); };
+  $('#wd').onchange = (e) => { const d = covParseIso(e.target.value); if (!d) return; const k = covIso(covWeekEnd(d)); if (keys.includes(k)) go(k); else toast('That week isn’t fetched from Xero.'); };
+  $('#rng').onchange = (e) => { S.ui.range = e.target.value; save(); render(); };
+  $('#sly').onchange = (e) => { S.ui.showLY = e.target.checked; save(); render(); };
+  wireNotes('weeks', W, autos);
+  keyNav = (d) => { const i = keys.indexOf(W) + d; if (i >= 0 && i < keys.length) go(keys[i]); };
+}
+function notesBlue(keys, W){
+  const issues = [];
+  if (S.xero.weeks[W] && S.xero.weeks[W].partial) issues.push(['This week isn’t over', 'Figures run Monday to the day Xero was read.', 'Fetch from Xero again after Sunday.']);
+  if (!TS) issues.push(['No staff hours', 'Hours, leave and revenue per hour need the Xero Payroll timesheets.', `Inputs › Staff timesheets: read ${TS_FILE} from SharePoint or upload a timesheet CSV.`]);
+  const age = Date.now() - (S.xero.lastFetch || 0);
+  if (age > 36 * 3600000) issues.push(['Xero copy is ' + Math.round(age / 86400000) + ' day(s) old', 'Last read ' + when(S.xero.lastFetch) + '.', 'Press ↻ Fetch from Xero.']);
+  issues.push(['Weekly figures are by account', 'Revenue and cost of sales are the Coastal Vintage / Coast Imports accounts and the shop-stock (5-0xxx) accounts in Xero. Shared accounts (wages, rent, software …) can’t be split by account, so there is no weekly operating expense or net profit.', 'Monthly › net profit uses the class-filtered P&L upload.']);
+  return `<div class="panel blue coll" data-sec="blue"><h3 class="sec-head">${secTog('blue')}Notes on these figures</h3><ul>${issues.map(([a, b, c]) => `<li><b>${esc(a)}</b> — ${esc(b)} <span class="muted">${esc(c)}</span></li>`).join('')}</ul></div>`;
+}
+
+/* ================================================================== MONTHLY */
+function renderMonthly(app){
+  const keys = monthKeys().filter((k) => monthFig(k));
+  if (!keys.length){ app.innerHTML = emptyHtml('monthly'); wireEmpty(); return; }
+  const finished = keys.filter((k) => { const f = monthFig(k); return f && !f.partial; });
+  let M = S.ui.month && keys.includes(S.ui.month) ? S.ui.month : (finished[finished.length - 1] || keys[keys.length - 1]);
+  const fy = covFyOf(M + '-01'), cmpFy = S.ui.mCmp && +S.ui.mCmp !== fy ? +S.ui.mCmp : fy - 1, shift = fy - cmpFy;
+  const lyM = (ym) => `${+ym.slice(0, 4) - shift}${ym.slice(4)}`;
+  const HI = hoursIdx(), cur = monthFig(M), ly = monthFig(lyM(M)), hm = HI.months[M], lyHm = HI.months[lyM(M)];
+  const fyMs = covFyMonths(fy), ytdMs = fyMs.filter((k) => k <= M), ytd = covAdd(ytdMs.map(monthFig)), lyYtd = covAdd(ytdMs.map((k) => monthFig(lyM(k))));
+  const lyFull = covAdd(covFyMonths(cmpFy).map(monthFig));
+  const fys = [...new Set(keys.map((k) => covFyOf(k + '-01')))].sort();
+  const rph = hm && hm.w && cur ? cur.revenue / hm.w : null, lyRph = lyHm && lyHm.w && ly ? ly.revenue / lyHm.w : null;
+  const T = S.targets || {};
+  const cmpName = shift === 1 ? 'last FY' : covFyLong(cmpFy);
+  const autos = [];
+  autos.push(`Revenue ${fm(cur.revenue)} (Coastal Vintage ${fm(cur.cov)}, Coast Imports ${fm(cur.coi)})${ly ? ` vs ${fm(ly.revenue)} in ${covMonthLabel(lyM(M))} (${fchg(chg(cur.revenue, ly.revenue))})` : ''}.`);
+  autos.push(`Gross margin ${fp(cur.gpPct)} (gross profit ${fm(cur.gp)})${ly ? `; ${cmpName} ${fp(ly.gpPct)}` : ''}.`);
+  if (cur.net != null) autos.push(`Net profit ${fm(cur.net)} (${fp(cur.revenue ? cur.net / cur.revenue : null)} of revenue) after operating expenses of ${fm(cur.opex)}${ly && ly.net != null ? `; ${cmpName} ${fm(ly.net)}` : ''}.`);
+  if (hm) autos.push(`Staff hours ${fh(hm.w)} worked${hm.l ? ` + ${fh(hm.l)} leave` : ''}; revenue per hour worked ${fm(rph, 2)}.`);
+  leaveLines(hm, hm && hm.t).forEach((t) => autos.push(t));
+  if (ytd && lyYtd) autos.push(`${covFyLong(fy)} to date ${fm(ytd.revenue)} vs ${fm(lyYtd.revenue)} for the same months of ${covFyLong(cmpFy)} (${fchg(chg(ytd.revenue, lyYtd.revenue))}).`);
+  const srcTag = (f) => !f ? '' : f.src === 'upload' ? 'class P&L upload (exact)' : f.partial ? 'Xero by account — month to date' : 'Xero by account';
+  const opexNa = `<span class="v na" title="Needs the Xero P&L filtered by Class = Coastal Vintage, Coast Imports (Inputs)">upload class P&L</span>`;
+  const fySel = (id, cur0) => `<select class="fy" id="${id}">${fys.map((f) => `<option value="${f}" ${f === cur0 ? 'selected' : ''}>${covFyLong(f)}</option>`).join('')}</select>`;
+  const cmpSel = `<span class="fy-vs">vs <select class="fy" id="mcmp">${fys.filter((f) => f !== fy).concat(fys.includes(fy - 1) ? [] : [fy - 1]).sort().map((f) => `<option value="${f === fy - 1 ? '' : f}" ${f === cmpFy ? 'selected' : ''}>${covFyLong(f)}</option>`).join('')}</select></span>`;
+
+  app.innerHTML = `
+  <div class="bar">
+    <h2>Monthly Dashboard</h2>
+    <div class="ctl"><span class="ctl-l">Month</span>
+      <button class="hbtn" id="mp" ${keys.indexOf(M) <= 0 ? 'disabled' : ''}>◀</button>
+      <select class="hsel" id="msel">${keys.slice().reverse().map((k) => `<option value="${k}" ${k === M ? 'selected' : ''}>${covMonthLabel(k)}</option>`).join('')}</select>
+      <button class="hbtn" id="mn" ${keys.indexOf(M) >= keys.length - 1 ? 'disabled' : ''}>▶</button>
+      <button class="hbtn" id="ml">Latest</button></div>
+    <label class="hchk"><input type="checkbox" id="msly" ${S.ui.showLYm !== false ? 'checked' : ''}> Same months ${esc(cmpName)}</label>
+    <span class="spacer"></span><button class="hbtn" id="call">Collapse / expand all</button>
+  </div>
+  <div class="kpi-card coll" data-sec="m-kpi"><div class="kpi-head sec-head">${secTog('m-kpi')}<h2>${covMonthLabel(M)}</h2>${cur.partial ? '<span class="tag" style="background:var(--unconf-soft);color:var(--unconf)">MONTH TO DATE</span>' : ''}<span class="asof">${esc(srcTag(cur))} · ${fySel('mfy', fy)}</span></div>
+    <div class="kpi-grid">
+      <div class="tile"><h3>Revenue</h3>
+        ${kv('This month', fm(cur.revenue), 'big ' + cmpCls(cur.revenue, ly && ly.revenue, cur.partial), ly ? `${covMonthLabel(lyM(M))} ${fm(ly.revenue)} (${fchg(chg(cur.revenue, ly.revenue))})` : '')}
+        ${kv('Coastal Vintage', fm(cur.cov))}${kv('Coast Imports', fm(cur.coi))}
+        ${kv(`${covFyLong(fy)} to date`, fm(ytd.revenue), cmpCls(ytd.revenue, lyYtd && lyYtd.revenue), lyYtd ? `same months ${esc(cmpName)} ${fm(lyYtd.revenue)} (${fchg(chg(ytd.revenue, lyYtd.revenue))})` : '')}</div>
+      <div class="tile"><h3>Gross profit</h3>
+        ${kv('Gross profit', fm(cur.gp), cmpCls(cur.gp, ly && ly.gp, cur.partial))}
+        ${kv('Gross margin', fp(cur.gpPct), T.gpPct ? cmpCls(cur.gpPct, T.gpPct / 100, cur.partial) : cmpCls(cur.gpPct, ly && ly.gpPct, cur.partial), T.gpPct ? `target ${T.gpPct}%` : ly ? `${esc(cmpName)} ${fp(ly.gpPct)}` : '')}
+        ${kv('Cost of sales', fm(cur.cos))}
+        ${kv('FY to date margin', fp(ytd.gpPct), '', lyYtd ? `${esc(cmpName)} ${fp(lyYtd.gpPct)}` : '')}</div>
+      <div class="tile"><h3>Operating result</h3>
+        ${cur.net != null ? kv('Operating expenses', fm(cur.opex), '', cur.wages != null ? `incl. wages & super ${fm(cur.wages)}` : '') + kv('Net profit', fm(cur.net), 'big ' + cmpCls(cur.net, ly && ly.net, cur.partial), ly && ly.net != null ? `${esc(cmpName)} ${fm(ly.net)}` : '') + kv('Net margin', fp(cur.revenue ? cur.net / cur.revenue : null))
+          : `<div class="kv"><span class="k">Operating expenses</span>${opexNa}</div><div class="kv"><span class="k">Net profit</span>${opexNa}</div>${kv('Shop-only accounts', fm(cur.opexOwn), '', 'Rent Shop, Shop Fit … (by account)')}`}
+        ${ytd.net != null ? kv('Net profit FY to date', fm(ytd.net), cmpCls(ytd.net, lyYtd && lyYtd.net), lyYtd && lyYtd.net != null ? `${esc(cmpName)} ${fm(lyYtd.net)}` : '') : ''}</div>
+      <div class="tile"><h3>Staff hours</h3>
+        ${hm ? kv('Hours worked', fh(hm.w), '', hm.l ? `+ ${fh(hm.l)} leave` : '') + kv('Revenue / hour worked', fm(rph, 2), T.revPerHour ? cmpCls(rph, +T.revPerHour) : cmpCls(rph, lyRph), lyRph ? `${esc(cmpName)} ${fm(lyRph, 2)}` : '') + kv('Gross profit / hour', fm(hm.w ? cur.gp / hm.w : null, 2)) + (cur.wages != null && hm.w ? kv('Wages % of revenue', fp(cur.revenue ? cur.wages / cur.revenue : null)) : '')
+          : kv('Hours worked', 'no timesheets', 'na', 'Inputs › Staff timesheets')}</div>
+      ${notesPanel('months', M, autos)}
+    </div></div>
+  ${monthTable(fy, cmpFy, M, lyM, HI, cmpSel)}
+  <div class="charts">
+    ${card('m-rev', 'Revenue by month')}${card('m-gp', 'Gross margin %')}
+    ${card('m-net', 'Net profit by month', 'Months from the class-filtered P&L upload only; Xero-only months have no net profit (shared accounts).')}${card('m-rph', 'Revenue per hour worked')}
+  </div>
+  ${defsPanel('monthly')}`;
+  wireCommon();
+  const lbl = fyMs.map((k) => COV_MON[+k.slice(5) - 1]), sel = fyMs.indexOf(M), F = (k) => monthFig(k), showLY = S.ui.showLYm !== false;
+  const lyLine = (f, name) => showLY ? [{ type: 'line', dash: true, name: name || `Same month ${cmpName}`, color: C.ly, values: fyMs.map((k) => { const x = F(lyM(k)); return x ? f(x) : null; }) }] : [];
+  const tl = fyMs.map(covMonthLabel);
+  chart($('#m-rev'), { labels: lbl, tipLabels: tl, sel, bars: [{ name: 'Coastal Vintage', color: C.cov, stack: 'r', values: fyMs.map((k) => (F(k) || {}).cov) }, { name: 'Coast Imports', color: C.coi, stack: 'r', values: fyMs.map((k) => (F(k) || {}).coi) }], lines: lyLine((x) => x.revenue) });
+  chart($('#m-gp'), { labels: lbl, tipLabels: tl, sel, fmt: (v) => fp(v, 0), tipFmt: (v) => fp(v), bars: [], lines: [{ type: 'line', name: 'Gross margin', color: C.cov, values: fyMs.map((k) => (F(k) || {}).gpPct) }].concat(lyLine((x) => x.gpPct)) });
+  chart($('#m-net'), { labels: lbl, tipLabels: tl, sel, bars: [{ name: 'Net profit', color: C.cov, values: fyMs.map((k) => { const f = F(k); return f ? f.net : null; }), colors: fyMs.map((k) => { const f = F(k); return f && f.net < 0 ? C.ly : C.cov; }) }], lines: lyLine((x) => x.net) });
+  chart($('#m-rph'), { labels: lbl, tipLabels: tl, sel, fmt: (v) => '$' + Math.round(v), tipFmt: (v) => fm(v, 2), bars: [{ name: 'Revenue / hour worked', color: C.coi, values: fyMs.map((k) => { const h = HI.months[k], f = F(k); return h && h.w && f ? f.revenue / h.w : null; }) }],
+    lines: showLY ? [{ type: 'line', dash: true, name: `Same month ${cmpName}`, color: C.ly, values: fyMs.map((k) => { const h = HI.months[lyM(k)], f = F(lyM(k)); return h && h.w && f ? f.revenue / h.w : null; }) }] : [] });
+  const go = (k) => { S.ui.month = k; save(); render(); };
+  $('#mp').onclick = () => go(keys[keys.indexOf(M) - 1]);
+  $('#mn').onclick = () => go(keys[keys.indexOf(M) + 1]);
+  $('#ml').onclick = () => { S.ui.month = null; save(); render(); };
+  $('#msel').onchange = (e) => go(e.target.value);
+  $('#msly').onchange = (e) => { S.ui.showLYm = e.target.checked; save(); render(); };
+  $$('#mfy, #mfy2').forEach((s) => { s.onchange = (e) => { const f = +e.target.value, ms = covFyMonths(f).filter((k) => keys.includes(k)); go(f === covFyOf(todayIso()) ? (finished.filter((k) => ms.includes(k)).pop() || ms.pop()) : ms.pop()); }; });
+  $('#mcmp').onchange = (e) => { S.ui.mCmp = e.target.value; save(); render(); };
+  wireNotes('months', M, autos);
+  keyNav = (d) => { const i = keys.indexOf(M) + d; if (i >= 0 && i < keys.length) go(keys[i]); };
+}
+function monthTable(fy, cmpFy, M, lyM, HI, cmpSel){
+  const ms = covFyMonths(fy), F = monthFig, ytdMs = ms.filter((k) => k <= M);
+  const qs = [0, 1, 2, 3].map((q) => ms.slice(q * 3, q * 3 + 3));
+  const agg = (list) => { const a = covAdd(list.map(F)); if (!a) return null; const h = list.reduce((s, k) => s + ((HI.months[k] || {}).w || 0), 0), l = list.reduce((s, k) => s + ((HI.months[k] || {}).l || 0), 0); return Object.assign(a, { hw: h || null, hl: l || null }); };
+  const one = (k) => { const f = F(k); if (!f) return null; const h = HI.months[k]; return Object.assign({}, f, { hw: h ? h.w : null, hl: h ? h.l : null }); };
+  const cols = ms.map((k) => ({ k, f: one(k), sel: k === M, partial: (F(k) || {}).partial, head: COV_MON[+k.slice(5) - 1] }))
+    .concat([{ gap: 1 }, { f: agg(ytdMs), sum: 1, head: 'YTD' }, { f: agg(ytdMs.map(lyM)), sum: 1, head: `${covFyLong(cmpFy)} YTD` }, { f: agg(covFyMonths(cmpFy)), sum: 1, head: `${covFyLong(cmpFy)} full` }, { gap: 1 }])
+    .concat(qs.map((q, i) => ({ f: agg(q.filter((k) => F(k))), sum: 1, head: 'Q' + (i + 1) })));
+  const rows = [
+    ['Revenue – Coastal Vintage', (f) => fm(f.cov), 'minor'], ['Revenue – Coast Imports', (f) => fm(f.coi), 'minor'], ['Total revenue', (f) => fm(f.revenue), 'tot'],
+    ['Cost of sales', (f) => fm(f.cos)], ['Gross profit', (f) => fm(f.gp), 'tot'], ['Gross margin', (f) => fp(f.gpPct)],
+    ['Operating expenses', (f) => f.opex == null ? '—' : fm(f.opex)], ['Net profit', (f) => f.net == null ? '—' : fm(f.net), 'tot'], ['Net margin', (f) => f.net == null || !f.revenue ? '—' : fp(f.net / f.revenue)],
+    ['Hours worked', (f) => f.hw == null ? '—' : Math.round(f.hw).toLocaleString('en-AU')], ['Leave hours', (f) => f.hl == null ? '—' : Math.round(f.hl).toLocaleString('en-AU'), 'minor'],
+    ['Revenue / hour worked', (f) => f.hw ? fm(f.revenue / f.hw, 2) : '—'],
+  ];
+  return `<div class="panel coll" data-sec="m-table"><h3 class="sec-head">${secTog('m-table')}<select class="fy" id="mfy2">${[...new Set(monthKeys().map((k) => covFyOf(k + '-01')))].sort().map((f) => `<option value="${f}" ${f === fy ? 'selected' : ''}>${covFyLong(f)}</option>`).join('')}</select>&nbsp;month by month ${cmpSel}</h3>
+  <div class="mt-wrap"><table class="mt"><tr><th style="text-align:left"></th>${cols.map((c) => c.gap ? '<th class="gap"></th>' : `<th class="${c.sel ? 'sel' : ''} ${c.sum ? 'grp' : ''}">${esc(c.head)}</th>`).join('')}</tr>
+  ${rows.map(([l, f, cls]) => `<tr class="${cls || ''}"><td class="l">${l}</td>${cols.map((c) => c.gap ? '<td class="gap"></td>' : `<td class="${c.sum ? 'sum' : ''} ${c.sel ? 'sel' : ''} ${c.partial ? 'unconf' : ''}">${c.f ? f(c.f) : ''}</td>`).join('')}</tr>`).join('')}
+  </table></div><div class="chart-note">Blue = month to date. Operating expenses and net profit show only where every month in the column comes from the class-filtered P&L upload. Hours are by calendar month.</div></div>`;
+}
+
+/* ================================================================== definitions */
+function defsPanel(which){
+  return `<div class="panel coll" data-sec="defs"><h3 class="sec-head">${secTog('defs')}Definitions and sources</h3><ul>
+  <li><b>Revenue</b> — Xero accounts <i>Income - Coastal Vintage</i> and <i>Income - Coast Imports</i> (accrual). Coastal Vintage and Coast Imports only; Design Process is left out everywhere.</li>
+  <li><b>Cost of sales</b> — the shop-stock accounts: Cost of Goods Sold, Opening Stock, Stock Purchases - Coastal Vintage, Freight - Coastal Vintage, Packaging, Workshop Exp, Less Closing Stock (and any account named for Coastal Vintage / Coast Imports). Gross profit = revenue − cost of sales.</li>
+  <li><b>Weeks</b> run Monday to Sunday and are named by the Sunday; each is its own Xero P&L for those seven days. <b>Months</b> are calendar months. Financial year from 1 July.</li>
+  <li><b>Operating expenses / net profit</b> — only from the uploaded Xero Profit and Loss filtered by Class = Coastal Vintage, Coast Imports (exact). Xero’s connector has no class filter and shared accounts (wages, rent, software …) can’t be split by account.</li>
+  <li><b>Staff hours</b> — Xero Payroll timesheets (worked = every line that isn’t leave; leave = lines whose earnings / leave type names leave or a holiday). Staff on a Design Process pay calendar are left out unless ticked on Inputs.</li>
+  <li><b>Forecast FY revenue</b> — an estimate: FY to date + the weeks left in the FY × the average of the last 13 weeks. Run rate = that average × 52.</li>
+  <li>Colours: green / pink = better / worse than the same period last year (or the target, where one is set on Inputs); blue = not final (week or month to date).</li></ul></div>`;
+}
+
+/* ================================================================== INPUTS */
+function renderInputs(app){
+  const x = S.xero, nW = Object.keys(x.weeks).length, nM = Object.keys(x.months).length, U = S.pnlUpload, HI = hoursIdx();
+  const upMonths = U ? Object.keys(U.months || {}).sort() : [];
+  const recon = U && !U.rejected ? upMonths.filter((k) => x.months[k] && x.months[k].sum).map((k) => { const a = covSum(U.months[k], true), b = x.months[k].sum; return { k, up: a.revenue, xe: b.revenue, d: a.revenue - b.revenue, gu: a.gp, gx: b.gp }; }) : [];
+  const recent4 = (() => { const ks = Object.keys(HI.weeks).sort().slice(-4); return ks; })();
+  app.innerHTML = `
+  <div class="bar"><h2>Inputs</h2><span class="sub" style="font-size:12.5px;color:#cfe3e0">Every source once. Figures are kept in this browser; nothing here changes Xero.</span></div>
+  <div class="tiles">
+    <div class="itile"><h3>Xero live <span class="st ${nW ? 'ok' : 'no'}">${nW ? 'read' : 'not read'}</span></h3>
+      <p>Reads the Profit and Loss through your claude.ai Xero connector: one report per week (Monday–Sunday) and per month, this FY and last FY, keeping only the Coastal Vintage / Coast Imports and shop-stock accounts. The first read takes ~45 reports (a minute or two); later reads only re-read recent periods.</p>
+      <table class="grid"><tr><td>Organisation</td><td>${esc(x.orgName || '—')}</td></tr><tr><td>Weeks / months held</td><td>${nW} / ${nM}</td></tr><tr><td>Last read</td><td>${when(x.lastFetch)}</td></tr>${x.lastError ? `<tr><td>Last error</td><td class="err">${esc(x.lastError)}</td></tr>` : ''}</table>
+      <div class="row">${xeroMcp ? `<button class="btn primary" data-xfetch>↻ Fetch from Xero</button><button class="btn" data-xfetch-all title="Re-read every week and month">Re-read everything</button><label style="font-size:12.5px"><input type="checkbox" id="xolder" ${S.xeroOlder ? 'checked' : ''}> also the FY before last</label>` : `<span class="muted">${xeroNote()}</span>`}</div></div>
+
+    <div class="itile"><h3>P&L by class (upload) <span class="st ${U && !U.rejected ? 'ok' : U ? 'no' : 'part'}">${U && !U.rejected ? upMonths.length + ' months' : U ? 'check' : 'optional'}</span></h3>
+      <p>For exact operating expenses and net profit. In Xero: <b>Accounting › Reports › Profit and Loss</b> → date range this FY (or last FY), <b>Compare: 11 periods, by month</b> → <b>Filter › Class: Coastal Vintage, Coast Imports</b> → Update → <b>Export › Excel</b>. Upload it here once a month; its finished months replace Xero’s by-account figures.</p>
+      ${U ? `<p><b>${esc(U.name)}</b> · ${when(U.storedAt)}${U.classLine ? ` · <i>${esc(U.classLine)}</i>` : ''}${upMonths.length ? ` · ${covMonthLabel(upMonths[0])} – ${covMonthLabel(upMonths[upMonths.length - 1])}` : ''}</p>${(U.problems || []).map((p) => `<p class="err">${esc(p)}</p>`).join('')}` : ''}
+      ${recon.length ? `<table class="grid"><tr><th>Month</th><th class="r">Upload revenue</th><th class="r">Xero by account</th><th class="r">Difference</th></tr>${recon.slice(-6).map((r) => `<tr><td>${covMonthLabel(r.k)}</td><td class="r">${fm(r.up)}</td><td class="r">${fm(r.xe)}</td><td class="r ${Math.abs(r.d) > 1 ? 'err' : 'okt'}">${fm(r.d)}</td></tr>`).join('')}</table><p>A difference means Coastal Vintage / Coast Imports sales are coded to another account (or another class is coded to theirs).</p>` : ''}
+      <div class="drop" data-drop="pnl">Drop the .xlsx / .csv here, or <button class="btn" data-pick="pnl">Upload file</button>${U ? ` <button class="btn" data-clear="pnl">Remove</button>` : ''}</div></div>
+
+    <div class="itile"><h3>Staff timesheets (Xero Payroll) <span class="st ${TS ? 'ok' : 'no'}">${TS ? TS.entries.length + ' lines' : 'none'}</span></h3>
+      <p>Coastal Vintage / Coast Imports staff time is entered in Xero Payroll. The claude.ai Xero connector can’t read payroll, so the hours come from a CSV: <b>${TS_FILE}</b> written by the daily payroll export script to SharePoint › Business OA Dashboard › Input Data (see the repo’s docs/TIMESHEETS_EXPORT_SPEC_v1.md), or any timesheet CSV / Excel file with an employee, a date (or period start / end) and hours column.</p>
+      ${TS ? `<p><b>${esc(TS.name)}</b> · ${esc(TS.via || 'upload')} · ${when(TS.storedAt)} · ${TS.layout === 'period' ? 'by pay period (spread evenly over its days)' : 'by day'}</p>${(TS.problems || []).map((p) => `<p class="err">${esc(p)}</p>`).join('')}` : ''}
+      ${S.sp.lastError ? `<p class="err">SharePoint: ${esc(S.sp.lastError)}</p>` : ''}
+      <div class="row">${spMcp ? `<button class="btn primary" data-sp>↻ Read from SharePoint</button>` : ''}<button class="btn" data-pick="ts">Upload file</button>${TS ? '<button class="btn" data-clear="ts">Remove</button>' : ''}</div>
+      <div class="drop" data-drop="ts">Drop a timesheet file here</div>
+      ${HI.staff.length ? `<table class="grid"><tr><th>Count</th><th>Person</th><th>Pay calendar</th><th class="r">Hours (file)</th><th class="r">Last 4 weeks</th></tr>${HI.staff.map((s) => `<tr><td><input type="checkbox" data-staff="${esc(s.name)}" ${s.included ? 'checked' : ''}></td><td>${esc(s.name)}</td><td>${esc(s.cal || '—')}</td><td class="r">${fh(s.hours)}</td><td class="r">${fh(recent4.reduce((a, k) => a + (((HI.weeks[k] || {}).people || {})[s.name] ? HI.weeks[k].people[s.name].w : 0), 0))}</td></tr>`).join('')}</table><p>Untick anyone whose time isn’t Coastal Vintage / Coast Imports (Design Process pay calendars start unticked).</p>` : ''}</div>
+
+    <div class="itile"><h3>Targets <span class="st part">optional</span></h3>
+      <p>Blank = compare with the same period last year instead.</p>
+      <table class="grid">
+        <tr><td>Gross margin target</td><td class="r"><input class="inp" data-t="gpPct" value="${esc(S.targets.gpPct || '')}" inputmode="decimal"> %</td></tr>
+        <tr><td>Weekly revenue target</td><td class="r">$ <input class="inp" data-t="weekRevenue" value="${esc(S.targets.weekRevenue || '')}" inputmode="decimal"></td></tr>
+        <tr><td>Revenue per hour worked target</td><td class="r">$ <input class="inp" data-t="revPerHour" value="${esc(S.targets.revPerHour || '')}" inputmode="decimal"></td></tr></table></div>
+
+    <div class="itile"><h3>Settings and notes</h3>
+      <p>Your commentary, targets, staff ticks and the Xero copy live in this browser. Copy them out to keep a backup or move to another computer.</p>
+      <div class="row"><button class="btn" data-export>Copy settings</button><button class="btn" data-import>Paste settings…</button><button class="btn" data-reset>Clear everything…</button></div></div>
+  </div>
+  <input type="file" id="fpick" hidden accept=".xlsx,.xls,.csv,text/csv">`;
+  wireInputs();
+  keyNav = null;
+}
+function xeroNote(){ return window.claude && typeof window.claude.use === 'function' ? (xeroChecked ? 'Live Xero isn’t available in this view (open the artifact in claude.ai while signed in with the Xero connector).' : 'Checking for the Xero connector…') : 'Live Xero works in the claude.ai artifact. This copy shows the last figures saved in this browser.'; }
+let pickFor = null;
+function wireInputs(){
+  $$('[data-xfetch]').forEach((b) => { b.onclick = () => fetchXero({}); });
+  $$('[data-xfetch-all]').forEach((b) => { b.onclick = () => fetchXero({ all: true }); });
+  const xo = $('#xolder'); if (xo) xo.onchange = (e) => { S.xeroOlder = e.target.checked; save(); };
+  $$('[data-sp]').forEach((b) => { b.onclick = () => readSharePoint(); });
+  $$('[data-pick]').forEach((b) => { b.onclick = () => { pickFor = b.dataset.pick; $('#fpick').click(); }; });
+  $('#fpick').onchange = (e) => { const f = e.target.files[0]; if (f) takeFile(pickFor, f); e.target.value = ''; };
+  $$('[data-drop]').forEach((d) => {
+    d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); };
+    d.ondragleave = () => d.classList.remove('over');
+    d.ondrop = (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) takeFile(d.dataset.drop, f); };
+  });
+  $$('[data-clear]').forEach((b) => { b.onclick = () => { if (b.dataset.clear === 'pnl') S.pnlUpload = null; else { TS = null; saveTs(); HX = null; } save(); render(); }; });
+  $$('[data-staff]').forEach((c) => { c.onchange = () => { S.staffChoices[c.dataset.staff] = c.checked; HX = null; save(); }; });
+  $$('[data-t]').forEach((i) => { i.onchange = () => { const v = i.value.trim().replace(/[$,%\s]/g, ''); if (v === '' ) delete S.targets[i.dataset.t]; else if (isFinite(+v)) S.targets[i.dataset.t] = +v; else { toast('Type a number.'); return; } save(); toast('Saved.'); }; });
+  $$('[data-export]').forEach((b) => { b.onclick = () => copyText(JSON.stringify({ app: 'COV-OBD', v: APP_VERSION, at: new Date().toISOString(), state: S }, null, 1)); });
+  $$('[data-import]').forEach((b) => { b.onclick = () => {
+    const m = modal(`<h3>Paste settings</h3><p class="muted">Paste text copied with “Copy settings”. It replaces what this browser holds (timesheet files are kept).</p><textarea id="imp"></textarea><div class="row"><button class="btn primary" id="impgo">Replace</button><button class="btn" data-close>Cancel</button></div>`);
+    $('#impgo', m).onclick = () => { try { const o = JSON.parse($('#imp', m).value); if (!o || o.app !== 'COV-OBD' || !o.state) throw new Error('not a COV-OBD settings copy'); S = Object.assign(JSON.parse(JSON.stringify(DEF)), o.state); HX = null; save(); m.remove(); render(); toast('Settings replaced.'); } catch (e) { toast('Couldn’t read it: ' + e.message); } };
+  }; });
+  $$('[data-reset]').forEach((b) => { b.onclick = () => {
+    const m = modal(`<p><b>Clear everything this dashboard holds in this browser?</b> The Xero copy, uploads, timesheets, notes and targets go. Xero itself isn’t touched.</p><div class="row"><button class="btn primary" id="rgo">Clear</button><button class="btn" data-close>Cancel</button></div>`);
+    $('#rgo', m).onclick = () => { S = JSON.parse(JSON.stringify(DEF)); TS = null; HX = null; save(); saveTs(); m.remove(); render(); };
+  }; });
+}
+async function readTable(file){
+  const name = file.name || '';
+  if (/\.csv$/i.test(name) || /text\/csv/.test(file.type)) return covCsvRows(await file.text());
+  const XLSX = await sheetJs();
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+}
+let sjsP = null;
+function sheetJs(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return sjsP || (sjsP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => { sjsP = null; rej(new Error('Excel reader didn’t load — save the report as CSV and upload that.')); }; document.head.appendChild(s); }));
+}
+async function takeFile(kind, file){
+  busy('Reading ' + file.name + '…');
+  try {
+    const rows = await readTable(file);
+    if (kind === 'pnl'){
+      const p = covParsePnlRows(rows), n = Object.keys(p.months).length;
+      const rejected = !n || p.problems.some((x) => /Design Process/.test(x));
+      S.pnlUpload = { name: file.name, storedAt: Date.now(), classLine: p.classLine, months: p.months, problems: p.problems, rejected };
+      toast(rejected ? 'Not used: ' + (p.problems[0] || 'no months found') : `${file.name}: ${n} months read.`);
+    } else {
+      const t = covParseTimesheets(rows);
+      if (!t.entries.length){ toast('Not used: ' + (t.problems[0] || 'no hours found')); return; }
+      TS = { name: file.name, storedAt: Date.now(), via: 'upload', entries: t.entries, layout: t.layout, problems: t.problems }; HX = null; saveTs();
+      toast(`${file.name}: ${t.entries.length} timesheet lines, ${new Set(t.entries.map((e) => e.name)).size} people.`);
+    }
+    save();
+  } catch (e) { toast('Couldn’t read ' + file.name + ': ' + (e.message || e)); }
+  finally { unbusy(); render(); }
+}
+
+/* ================================================================== Xero (claude.ai artifact: mcp capability) */
+let xeroMcp = null, spMcp = null, xeroChecked = false, xeroBusy = false;
+const XERO_FIX = {
+  needs_reauth: 'Reconnect Xero in claude.ai Settings → Connectors, then fetch again.',
+  server_not_connected: 'Add the Xero connector in claude.ai Settings → Connectors, then fetch again.',
+  not_in_manifest: 'Xero isn’t allowed for this page: allow it in the artifact’s permissions, then try again.',
+  approval_required: 'claude.ai needs your approval to read Xero: fetch again and choose Allow.',
+  consent_required: 'Xero wasn’t allowed for this page: fetch again and allow it.',
+  rate_limited: 'Xero is busy (too many reports at once). Wait a minute and fetch again — what was read is kept.',
+  server_unavailable: 'Xero didn’t answer. Try again in a minute.', upstream_error: 'Xero didn’t answer. Try again in a minute.',
+};
+async function capsInit(){
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const ns = await window.claude.use('mcp'); xeroChecked = true;
+    if (ns){ xeroMcp = ns; spMcp = ns; }
+    headerStatus(); if (S.tab === 'inputs' || !hasData()) render();
+    if (ns){
+      const perms = await window.claude.use('permissions').catch(() => null);
+      const st = perms ? await perms.state('mcp:' + XERO_SERVER).catch(() => 'unavailable') : 'unavailable';
+      if (st === 'granted' && Date.now() - (S.xero.lastFetch || 0) > 3 * 3600000) fetchXero({ auto: true });
+    }
+  } catch (e) { xeroChecked = true; headerStatus(); }
+}
+const payloadOf = (r) => { let p = r && r.payload !== undefined ? r.payload : r; if (typeof p === 'string'){ try { p = JSON.parse(p); } catch (e) {} } if (p && Array.isArray(p.content) && !p.income_accounts && !p.organisations){ const t = p.content.filter((b) => b && b.type === 'text').map((b) => b.text).join(''); try { p = JSON.parse(t); } catch (e) {} } return p; };
+async function xcall(tool, input){
+  for (let attempt = 0; ; attempt++){
+    try { return payloadOf(await xeroMcp.callTool(XERO_SERVER, tool, input)); }
+    catch (e) {
+      const retry = (e && (e.retryable || e.code === 'rate_limited')) || /something has gone wrong|temporarily|try again/i.test((e && e.message) || '');
+      if (retry && attempt < 3){ await new Promise((r) => setTimeout(r, Math.min((e && e.retryAfterMs) || 0, 30000) + 1500 * (attempt + 1))); continue; }
+      throw e;
+    }
+  }
+}
+async function fetchXero(opts){
+  if (!xeroMcp || xeroBusy) return;
+  xeroBusy = true; if (!opts.auto) busy('Connecting to Xero…'); headerStatus('Reading Xero…');
+  let done = 0, failed = 0;
+  try {
+    if (!S.xero.orgId){
+      const o = await xcall('get_connected_organisations', {}), orgs = (o && o.organisations) || [];
+      if (!orgs.length) throw { code: 'no_org', message: 'No Xero organisation is connected to your claude.ai Xero connector.' };
+      const org = orgs.find((x) => /design process/i.test(x.name || '')) || orgs[0];
+      S.xero.orgId = org.organisation_id; S.xero.orgName = org.name;
+    }
+    const plan = covFetchPlan(new Date(), { olderFys: S.xeroOlder ? 1 : 0 }), now = Date.now();
+    const need = (p, bag) => opts.all || covNeedsFetch(p, bag[p.key], now, 21);
+    const wCalls = covPairCalls(plan.weeks.filter((p) => need(p, S.xero.weeks)));
+    const mCalls = covPairCalls(plan.months.filter((p) => need(p, S.xero.months)));
+    const calls = mCalls.map((c) => Object.assign(c, { bag: 'months' })).concat(wCalls.map((c) => Object.assign(c, { bag: 'weeks' })));
+    for (const c of calls){
+      const lbl = c.bag === 'weeks' ? 'week ending ' + dShort(c.cur.key) : covMonthLabel(c.cur.key);
+      if (!opts.auto) busy(`Reading Xero ${done + 1} of ${calls.length} — ${lbl}…`);
+      const input = { organisation_id: S.xero.orgId, start_date: c.cur.start, end_date: c.cur.end };
+      if (c.cmp){ input.comparison_start_date = c.cmp.start; input.comparison_end_date = c.cmp.end; }
+      try {
+        const p = await xcall('get_profit_and_loss', input);
+        if (!p || (!p.income_accounts && !p.current_pnl)) throw new Error('unexpected reply');
+        const put = (per, side) => { const lines = covPnlSide(p, side); S.xero[c.bag][per.key] = { start: per.start, end: per.end, partial: per.partial, fetchedAt: Date.now(), lines, sum: covSum(lines, false) }; };
+        put(c.cur, 'current'); if (c.cmp) put(c.cmp, 'comparison');
+        done++;
+        if (done % 6 === 0) save();
+      } catch (e) {
+        if (e && /needs_reauth|server_not_connected|not_granted|consent_required|not_in_manifest|approval_required/.test(e.code || '')) throw e;
+        failed++;
+      }
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    S.xero.lastFetch = Date.now(); S.xero.lastError = failed ? `${failed} of ${calls.length} reports didn’t come back; fetch again to fill them.` : null; save();
+    if (!opts.auto) toast(calls.length ? `Xero read: ${done} report${done === 1 ? '' : 's'}${failed ? `, ${failed} failed` : ''}.` : 'Xero: everything is up to date.');
+  } catch (e) {
+    const msg = XERO_FIX[e && e.code] || (e && e.message) || String(e);
+    S.xero.lastError = msg; save(); if (!opts.auto) toast('Xero: ' + msg);
+  } finally { xeroBusy = false; unbusy(); headerStatus(); render(); }
+}
+async function readSharePoint(){
+  if (!spMcp) return;
+  busy('Reading ' + TS_FILE + ' from SharePoint…');
+  try {
+    const call = (tool, input) => spMcp.callTool(SP_SERVER, tool, input);
+    const txt = (r) => (r && Array.isArray(r.content) ? r.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n') : '') || (r && typeof r.payload === 'string' ? r.payload : '');
+    const hitsOf = (r) => { const out = []; (r && Array.isArray(r.content) ? r.content : []).forEach((b) => { if (b && b.type === 'text'){ try { [].concat(JSON.parse(b.text)).forEach((x) => { if (x && typeof x === 'object') out.push(x); }); } catch (e) {} } }); if (!out.length && r && r.payload && typeof r.payload === 'object') [].concat(r.payload).forEach((x) => { if (x && typeof x === 'object') out.push(x); }); return out; };
+    let uri = S.sp.uri || null, text = null;
+    const readAll = async (u) => { let out = '', page = 1; for (let g = 0; g < 80; g++){ const lines = txt(await call('read_resource', page > 1 ? { uri: u, startPage: page } : { uri: u })).split(/\r?\n/); while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); const last = (lines[lines.length - 1] || '').trim(); let next = null; if (/^\[[^\]]*(page|truncated|startpage)[^\]]*\]$/i.test(last)){ const mm = last.match(/startPage=(\d+)/i); if (mm && !/last page/i.test(last)) next = +mm[1]; lines.pop(); } out += (out ? '\n' : '') + lines.join('\n'); if (!next || next <= page) break; page = next; } return out; };
+    if (uri){ try { text = await readAll(uri); } catch (e) { text = null; } }
+    if (text == null || !covParseTimesheets(covCsvRows(text)).entries.length){
+      const dec = (u) => { try { return decodeURIComponent(u); } catch (e) { return String(u); } };
+      const hits = hitsOf(await call('sharepoint_search', { query: TS_FILE.replace(/\.csv$/i, ''), limit: 25, offset: 0 })).filter((h) => String(h.name || '').toLowerCase() === TS_FILE.toLowerCase());
+      const hit = hits.find((h) => /business oa dashboard\/input data\//i.test(dec(h.webUrl || ''))) || hits[0];
+      if (!hit) throw new Error(`${TS_FILE} wasn’t found in SharePoint. Until the payroll script writes it, upload a timesheet file.`);
+      const m = dec(hit.webUrl || '').match(/^https:\/\/[^/]+\/(?:sites|teams)\/[^/]+\/[^/]+\/(.+)$/);
+      uri = m && hit.driveId ? `file:///${hit.driveId}/${m[1]}` : hit.uri; text = await readAll(uri);
+    }
+    const t = covParseTimesheets(covCsvRows(text));
+    if (!t.entries.length) throw new Error(`${TS_FILE}: ${t.problems[0] || 'no hours'}`);
+    TS = { name: TS_FILE, storedAt: Date.now(), via: 'SharePoint', entries: t.entries, layout: t.layout, problems: t.problems }; HX = null; saveTs();
+    S.sp = { uri, lastRead: Date.now(), lastError: null }; save();
+    toast(`${TS_FILE}: ${t.entries.length} lines read.`);
+  } catch (e) { S.sp = Object.assign({}, S.sp, { lastError: (e && e.message) || String(e) }); save(); toast('SharePoint: ' + S.sp.lastError); }
+  finally { unbusy(); render(); }
+}
+function headerStatus(busyMsg){
+  const b = $('#xfetch'), st = $('#xstat');
+  b.style.display = xeroMcp ? '' : 'none'; b.disabled = xeroBusy;
+  st.textContent = busyMsg || (S.xero.lastFetch ? 'Xero read ' + when(S.xero.lastFetch) : xeroMcp ? 'Xero not read yet' : '');
+}
+
+/* ================================================================== shell */
+let keyNav = null;
+function emptyHtml(which){
+  return `<div class="empty"><b>No figures yet.</b><br>${xeroMcp ? '<button class="btn primary" data-xfetch>↻ Fetch from Xero</button> reads this FY and last FY (Coastal Vintage + Coast Imports accounts only).' : esc(xeroNote())}<br>${which === 'monthly' ? 'Or upload the class-filtered Profit and Loss on Inputs.' : ''}<br><button class="btn" data-goto="inputs" style="margin-top:8px">Open Inputs</button></div>`;
+}
+function wireEmpty(){ $$('[data-xfetch]').forEach((b) => { b.onclick = () => fetchXero({}); }); $$('[data-goto]').forEach((b) => { b.onclick = () => { S.tab = b.dataset.goto; save(); render(); }; }); keyNav = null; }
+function wireCommon(){
+  $$('.coll').forEach((el) => el.classList.toggle('collapsed', isColl(el.dataset.sec)));
+  $$('[data-tog]').forEach((b) => { b.onclick = () => { const k = b.dataset.tog, el = b.closest('.coll'), now = !el.classList.contains('collapsed'); S.ui.collapsed[k] = now; el.classList.toggle('collapsed', now); b.textContent = now ? '+' : '−'; save(); if (!now) charts.forEach(drawChart); }; });
+  const ca = $('#call'); if (ca) ca.onclick = () => { const els = $$('.coll'), anyOpen = els.some((e) => !e.classList.contains('collapsed')); els.forEach((e) => { S.ui.collapsed[e.dataset.sec] = anyOpen; }); save(); render(); };
+}
+function render(){
+  charts.splice(0).forEach((c) => chartRO.unobserve(c.box));
+  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
+  const ban = $('#banner'), U = S.pnlUpload;
+  const latestM = Object.keys(S.xero.months).filter((k) => !S.xero.months[k].partial).sort().pop();
+  const upOld = latestM && (!U || U.rejected || !(U.months || {})[latestM]);
+  ban.innerHTML = upOld && S.tab !== 'inputs' ? `${covMonthLabel(latestM)} has no class-filtered P&L yet, so its operating expenses and net profit aren’t known. <a href="#" data-goto="inputs">Upload it on Inputs</a>.` : '';
+  ban.classList.toggle('show', !!ban.innerHTML);
+  $$('[data-goto]', ban).forEach((a) => { a.onclick = (e) => { e.preventDefault(); S.tab = 'inputs'; save(); render(); }; });
+  const app = $('#app');
+  try {
+    if (S.tab === 'monthly') renderMonthly(app); else if (S.tab === 'inputs') renderInputs(app); else renderWeekly(app);
+  } catch (e) { app.innerHTML = `<div class="empty err">Something went wrong drawing this page: ${esc(e.message)}</div>`; console.error(e); }
+  headerStatus();
+}
+$('#ver').textContent = 'v' + APP_VERSION;
+$('#vhist').onclick = (e) => { e.preventDefault(); modal(`<h3 style="font:700 15px var(--serif);color:var(--blue)">Version history</h3><table class="grid">${VERSIONS.slice().reverse().map(([v, d, t]) => `<tr><td><b>v${v}</b></td><td style="white-space:nowrap">${d}</td><td>${esc(t)}</td></tr>`).join('')}</table><div class="row"><button class="btn" data-close>Close</button></div>`); };
+$$('#tabs button').forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; save(); render(); }; });
+$('#xfetch').onclick = () => fetchXero({});
+document.addEventListener('keydown', (e) => { if (!keyNav || /input|select|textarea/i.test((e.target || {}).tagName || '') || document.querySelector('.modal')) return; if (e.key === 'ArrowLeft') keyNav(-1); if (e.key === 'ArrowRight') keyNav(1); });
+window.addEventListener('storage', (e) => { if (e.key === LS_KEY){ S = load(); render(); } });
+render();
+capsInit();
+}
+</script>
+</body>
+</html>
