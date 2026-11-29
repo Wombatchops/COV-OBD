@@ -48,6 +48,9 @@ re-read only the current and last three weeks / recent months.
 
 ## claude.ai artifact
 
+Live page: https://claude.ai/artifact/DDGvqiwxahNGzTaYSwn4W4 (private to the owner until shared).
+
+
 Published with the `mcp` capability: connector **Xero** → `get_connected_organisations`, `get_profit_and_loss`;
 connector **Microsoft 365** → `sharepoint_search`, `read_resource`. A republish that passes capabilities must restate both.
 
