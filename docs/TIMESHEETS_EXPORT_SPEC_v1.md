@@ -5,7 +5,7 @@
 The COV dashboard's staff hours come from Xero Payroll (Coastal Vintage / Coast Imports staff enter their time there).
 The claude.ai Xero connector has no payroll tools, so the hours have to come from a file. The cleanest path is to add one
 more file to the existing daily export script (OneDrive › Scripts › DPBB, `xero_daily_export_v5.ps1`), written next to the
-others in SharePoint › 000000 Management › General › **Business OA Dashboard › Input Data**.
+others in the SharePoint folder in site **Mark** chosen for the COV files (not Business OA Dashboard › Input Data).
 
 ## File
 

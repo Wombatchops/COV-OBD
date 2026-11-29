@@ -91,3 +91,21 @@ test('covAdd keeps net profit only when every part is exact', () => {
   assert.equal(a.revenue, 20); assert.equal(a.net, null);
   const b = X.covAdd([{ revenue: 10, gp: 5, net: 2, opex: 3, wages: 1, exact: true }]); assert.equal(b.net, 2);
 });
+
+test('class P&L file from the script: exact by class, Design Process rows ignored, script wins', () => {
+  const ctx2 = {}; vm.createContext(ctx2); vm.runInContext(src + '\nthis.Y = { covParseClassPnl, covPeriodFigures, covCsvRows };', ctx2);
+  const Y = ctx2.Y;
+  const csv = 'PeriodType,PeriodKey,PeriodStart,PeriodEnd,Class,Section,AccountCode,AccountName,Amount,ExportedAt,ScriptVersion\n'
+    + 'Week,2026-11-22,2026-11-16,2026-11-22,Coastal Vintage,Income,4-0100,Income - Coastal Vintage,1000,2026-11-29T07:00:00,6\n'
+    + 'Week,2026-11-22,2026-11-16,2026-11-22,Coast Imports,Income,4-0000,Income,300,2026-11-29T07:00:00,6\n'
+    + 'Week,2026-11-22,2026-11-16,2026-11-22,Coastal Vintage,Cost of Sales,5-0200,Stock Purchases - Coastal Vintage,400,2026-11-29T07:00:00,6\n'
+    + 'Week,2026-11-22,2026-11-16,2026-11-22,Coastal Vintage,Operating Expenses,6-6000,Payroll Expenses - Wages,250,2026-11-29T07:00:00,6\n'
+    + 'Week,2026-11-22,2026-11-16,2026-11-22,Design Process,Income,4-0000,Income,99999,2026-11-29T07:00:00,6\n'
+    + 'Month,2026-10,2026-10-01,2026-10-31,Coast Imports,Operating Expenses,6-5600,Rent Expense,"1,200.50",2026-11-29T07:00:00,6\n';
+  const p = Y.covParseClassPnl(Y.covCsvRows(csv));
+  assert.equal(p.problems.length, 0);
+  const f = Y.covPeriodFigures('weeks', '2026-11-22', { '2026-11-22': { sum: { revenue: 5 } } }, p, null);
+  assert.equal(f.src, 'script'); assert.equal(f.revenue, 1300); assert.equal(f.coi, 300); assert.equal(f.gp, 900); assert.equal(f.opex, 250); assert.equal(f.net, 650); assert.equal(f.wages, 250);
+  assert.equal(Y.covPeriodFigures('months', '2026-10', {}, p, null).opex, 1200.5);
+  assert.equal(Y.covPeriodFigures('weeks', '2026-11-15', { '2026-11-15': { sum: { revenue: 5 } } }, p, null).src, 'xero');
+});

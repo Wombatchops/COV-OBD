@@ -294,3 +294,52 @@ function covForecastFy(weekFigs, weekKeys, selKey){
   return { ytd: covR2(ytd), avg13: covR2(avg), weeksLeft, forecast: covR2(ytd + avg * weeksLeft), arr: covR2(avg * 52), n13: last13.length };
 }
 /* === END COV CORE v1 === */
+
+/* === COV CLASS PNL v1 ===
+   The daily export script's COV_PnL_v1.csv (Xero API Reports/ProfitAndLoss filtered by the Class tracking option, one
+   report per class per week and per month — see docs/COV_PNL_EXPORT_SPEC_v1.md). Exact by class: operating expenses and
+   net profit included. Columns found by name:
+     PeriodType (Week | Month), PeriodKey (week: the Sunday, YYYY-MM-DD; month: YYYY-MM), PeriodStart, PeriodEnd,
+     Class (Coastal Vintage | Coast Imports), Section (Income | Cost of Sales | Other Income | Operating Expenses),
+     AccountName, Amount, ExportedAt
+   Rows of any other class are ignored. → { weeks: { key: lines[] }, months: { key: lines[] }, meta: { key: { start, end } },
+   exportedAt, classes, problems } */
+function covParseClassPnl(rows){
+  const out = { weeks: {}, months: {}, meta: {}, exportedAt: null, classes: [], problems: [] };
+  const norm = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z]/g, '');
+  const H = ((rows || [])[0] || []).map(norm), c = (n) => H.indexOf(n);
+  const ix = { type: c('periodtype'), key: c('periodkey'), start: c('periodstart'), end: c('periodend'), cls: c('class'), sec: c('section'), name: c('accountname'), amt: c('amount'), at: c('exportedat') };
+  const miss = ['type', 'key', 'cls', 'sec', 'name', 'amt'].filter((k) => ix[k] < 0);
+  if (miss.length){ out.problems.push('Missing column(s): ' + miss.join(', ')); return out; }
+  const classes = new Set();
+  for (let i = 1; i < rows.length; i++){
+    const r = rows[i] || [], cls = String(r[ix.cls] || '').trim();
+    if (!/coastal\s*vintage|coast\s*imports?/i.test(cls)) continue;
+    const type = /^w/i.test(String(r[ix.type] || '')) ? 'weeks' : 'months', key = String(r[ix.key] || '').trim();
+    const secT = String(r[ix.sec] || ''), sec = /other income/i.test(secT) ? 'otherIncome' : /income|revenue|sales$/i.test(secT) && !/cost/i.test(secT) ? 'income' : /cost of (sales|goods)|direct/i.test(secT) ? 'cos' : /expense|overhead/i.test(secT) ? 'opex' : null;
+    const amount = parseFloat(String(r[ix.amt] == null ? '' : r[ix.amt]).replace(/[^0-9.\-]/g, ''));
+    if (!key || !sec || !isFinite(amount)) continue;
+    classes.add(cls);
+    const brand = /coast\s*imports?/i.test(cls) ? 'coi' : 'cov';
+    (out[type][key] || (out[type][key] = [])).push({ sec, name: String(r[ix.name] || '').trim(), amount: covR2(amount), brand: sec === 'income' ? brand : undefined, cls: brand });
+    if (!out.meta[type + key]) out.meta[type + key] = { start: ix.start >= 0 ? covDateOf(r[ix.start]) : null, end: ix.end >= 0 ? covDateOf(r[ix.end]) : null };
+    if (ix.at >= 0 && r[ix.at] && (!out.exportedAt || String(r[ix.at]) > out.exportedAt)) out.exportedAt = String(r[ix.at]);
+  }
+  // a period both classes answered with nothing still counts once it's listed (an empty week = $0, not unknown)
+  out.classes = [...classes];
+  if (!Object.keys(out.weeks).length && !Object.keys(out.months).length) out.problems.push('No Coastal Vintage / Coast Imports rows.');
+  return out;
+}
+// one period's figures: the script's class file (exact) › an uploaded class P&L (months, exact) › Xero by account
+function covPeriodFigures(kind, key, xeroBag, classPnl, upload){
+  const lines = classPnl && classPnl[kind] && classPnl[kind][key];
+  const x = xeroBag && xeroBag[key];
+  if (lines){
+    const m = classPnl.meta[kind + key] || {}, endT = m.end ? covParseIso(m.end).getTime() + 86400000 : null;
+    const partial = !!(x && x.partial) || (endT != null && classPnl.exportedAtT != null && classPnl.exportedAtT < endT);
+    return Object.assign(covSum(lines, true), { src: 'script', partial, xero: x ? x.sum : null });
+  }
+  if (kind === 'months') return covMonthFigures(key, xeroBag, upload);
+  return x && x.sum ? Object.assign({}, x.sum, { src: 'xero', partial: !!x.partial }) : null;
+}
+/* === END COV CLASS PNL v1 === */

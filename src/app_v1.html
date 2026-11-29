@@ -68,7 +68,7 @@ nav.tabs button.on{color:#fff;border-bottom-color:var(--gold)}
 .kv:first-of-type{border-top:none}
 .kv .k{font-size:13px;color:var(--ink-soft);flex:1 1 auto}
 .kv .k small{display:block;font-size:10.5px;color:var(--ink-faint)}
-.kv .v{font-size:17px;font-variant-numeric:tabular-nums;text-align:right;padding:1px 6px;border-radius:3px;white-space:nowrap;color:#000}
+.kv .v{font-size:16.5px;font-variant-numeric:tabular-nums;text-align:right;padding:1px 6px;border-radius:3px;white-space:nowrap;color:#000}
 .kv .v.big{font-size:19px;font-weight:600}
 .good{background:var(--green-soft)} .bad{background:var(--terra-soft)}
 .unconf{color:var(--unconf)!important;background:var(--unconf-soft)!important}
@@ -107,6 +107,7 @@ table.notes textarea{width:100%;min-height:36px;font-size:12.5px;padding:4px 6px
 .sw{display:inline-block;width:14px;height:10px;border-radius:2px}
 .sw.ln{height:3px}
 .sw.dash{height:0;border-top:2px dashed currentColor;width:16px}
+.sws{display:block;flex:none}
 .chart-box{position:relative;height:250px}
 .chart-box svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .chart-note{font-size:11px;color:var(--ink-faint);margin-top:2px}
@@ -181,16 +182,18 @@ table.grid td.r,table.grid th.r{text-align:right;font-variant-numeric:tabular-nu
 /* =================================================================================================================
    COV Overall Business Dashboard — page code. Everything below uses the COV CORE v1 block above.
    ================================================================================================================= */
-const APP_VERSION = 2;
+const APP_VERSION = 3;
 const VERSIONS = [
+  [3, '29 Nov 2026', 'Exact operating expenses, net profit and net margin, weekly and monthly, from the daily script’s COV_PnL_v1.csv (Xero P&L filtered by Class); both COV files read from the SharePoint folder in site Mark; legend lines drawn as in the chart (dashed where the line is dashed).'],
   [2, '29 Nov 2026', 'Header: “Design Process left out” removed from the subtitle.'],
   [1, '29 Nov 2026', 'First version, from the DP Overall Business Dashboard (release 83) setout: Weekly + Monthly dashboards for Coastal Vintage + Coast Imports from live Xero (by account) and a class-filtered P&L upload; staff hours from Xero Payroll timesheets (CSV / SharePoint); Coastal Vintage logo and colours.'],
 ];
-const LS_KEY = 'covObd_v1', LS_TS = 'covObd_ts_v1';
+const LS_KEY = 'covObd_v1', LS_TS = 'covObd_ts_v1', LS_CP = 'covObd_cpnl_v1';
 const XERO_SERVER = 'Xero', SP_SERVER = 'Microsoft 365';
 const XERO_TOOLS = ['get_connected_organisations', 'get_profit_and_loss'];
 const SP_TOOLS = ['sharepoint_search', 'read_resource'];
-const TS_FILE = 'COV_Timesheets_v1.csv';
+const TS_FILE = 'COV_Timesheets_v1.csv', CP_FILE = 'COV_PnL_v1.csv';
+const SP_FOLDER_DEFAULT = '/sites/Mark/';   // where the script saves the COV files (v3: not the Business OA Dashboard folder)
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -198,9 +201,12 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const DEF = { tab: 'weekly', xero: { weeks: {}, months: {} }, pnlUpload: null, staffChoices: {}, targets: {}, ui: { range: 'fy', showLY: true, collapsed: {} }, notes: { weeks: {}, months: {} }, hidden: {}, sp: {} };
 let S = load();
 let TS = loadTs();   // { name, storedAt, via, entries, layout, problems }
+let CP = loadCp();   // v3: the script's class P&L file { name, storedAt, via, weeks, months, meta, exportedAt, exportedAtT, problems }
 function load(){ try { const o = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (o) return Object.assign({}, DEF, o, { ui: Object.assign({}, DEF.ui, o.ui || {}), xero: Object.assign({ weeks: {}, months: {} }, o.xero || {}), notes: Object.assign({ weeks: {}, months: {} }, o.notes || {}) }); } catch (e) {} return JSON.parse(JSON.stringify(DEF)); }
 function loadTs(){ try { return JSON.parse(localStorage.getItem(LS_TS) || 'null'); } catch (e) { return null; } }
 function save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { toast('Couldn’t save in this browser: ' + e.message); } }
+function loadCp(){ try { return JSON.parse(localStorage.getItem(LS_CP) || 'null'); } catch (e) { return null; } }
+function saveCp(){ try { if (CP) localStorage.setItem(LS_CP, JSON.stringify(CP)); else localStorage.removeItem(LS_CP); } catch (e) { toast('Class P&L file too large to keep in this browser: ' + e.message); } }
 function saveTs(){ try { if (TS) localStorage.setItem(LS_TS, JSON.stringify(TS)); else localStorage.removeItem(LS_TS); } catch (e) { toast('Timesheets too large to keep in this browser: ' + e.message); } }
 
 /* ---------- formatting ---------- */
@@ -226,11 +232,13 @@ async function copyText(t){ try { await navigator.clipboard.writeText(t); toast(
 /* ---------- data views ---------- */
 let HX = null;   // hours index, rebuilt when timesheets / staff choices change
 function hoursIdx(){ if (!HX) HX = covHoursIndex(TS ? TS.entries : [], S.staffChoices); return HX; }
-function weekFig(k){ const w = S.xero.weeks[k]; return w && w.sum ? Object.assign({}, w.sum, { partial: !!w.partial }) : null; }
-function weekKeys(){ return Object.keys(S.xero.weeks).filter((k) => S.xero.weeks[k] && S.xero.weeks[k].sum).sort(); }
+function weekFig(k){ return covPeriodFigures('weeks', k, S.xero.weeks, CP, null); }
+function weekKeys(){ const ks = new Set(Object.keys(S.xero.weeks).filter((k) => S.xero.weeks[k] && S.xero.weeks[k].sum)); if (CP) Object.keys(CP.weeks || {}).forEach((k) => ks.add(k)); return [...ks].filter((k) => k <= covIso(covWeekEnd(new Date()))).sort(); }
+const wkStart = (k) => (S.xero.weeks[k] && S.xero.weeks[k].start) || (CP && CP.meta && CP.meta['weeks' + k] && CP.meta['weeks' + k].start) || covIso(covAddDays(covParseIso(k), -6));
+const wkEnd = (k) => (S.xero.weeks[k] && S.xero.weeks[k].end) || k;
 const lyWeek = (k) => covIso(covAddDays(covParseIso(k), -364));
-function monthFig(ym){ return covMonthFigures(ym, S.xero.months, S.pnlUpload); }
-function monthKeys(){ const ks = new Set(Object.keys(S.xero.months)); if (S.pnlUpload && !S.pnlUpload.rejected) Object.keys(S.pnlUpload.months || {}).forEach((k) => ks.add(k)); return [...ks].filter((k) => k <= covYmOf(todayIso())).sort(); }
+function monthFig(ym){ return covPeriodFigures('months', ym, S.xero.months, CP, S.pnlUpload); }
+function monthKeys(){ const ks = new Set(Object.keys(S.xero.months)); if (S.pnlUpload && !S.pnlUpload.rejected) Object.keys(S.pnlUpload.months || {}).forEach((k) => ks.add(k)); if (CP) Object.keys(CP.months || {}).forEach((k) => ks.add(k)); return [...ks].filter((k) => k <= covYmOf(todayIso())).sort(); }
 const hasData = () => weekKeys().length > 0 || monthKeys().length > 0;
 
 /* ---------- charts (SVG, real pixel size, redrawn on resize) ---------- */
@@ -239,8 +247,13 @@ const charts = [];
 const chartRO = new ResizeObserver((es) => es.forEach((e) => { const c = charts.find((x) => x.box === e.target); if (c) drawChart(c); }));
 function chart(card, spec){
   const box = $('.chart-box', card), lg = $('.lg', card);
-  lg.innerHTML = spec.bars.concat(spec.lines || []).map((s) => `<span><i class="sw ${s.type === 'line' ? (s.dash ? 'dash' : 'ln') : ''}" style="${s.dash ? 'color' : 'background'}:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  lg.innerHTML = spec.bars.concat(spec.lines || []).map((s) => `<span>${swatch(s, spec.labels.length <= 26)}${esc(s.name)}</span>`).join('');
   const c = { box, spec }; charts.push(c); chartRO.observe(box); drawChart(c);
+}
+// v3: the legend draws each line exactly as the chart does (same dash pattern, white edge, dot); bars as a filled block
+function swatch(s, dots){
+  if (s.type !== 'line') return `<svg class="sws" width="14" height="10" aria-hidden="true"><rect width="14" height="10" rx="2" fill="${s.color}"/></svg>`;
+  return `<svg class="sws" width="26" height="10" aria-hidden="true"><line x1="1" x2="25" y1="5" y2="5" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>${dots === false ? '' : `<circle cx="13" cy="5" r="2.6" fill="${s.color}"/>`}</svg>`;
 }
 function drawChart(c){
   const { box, spec } = c, W = box.clientWidth, H = box.clientHeight;
@@ -282,7 +295,7 @@ function drawChart(c){
   const tip = $('.tip', box), hov = $('.hov', box);
   hov.addEventListener('mousemove', (e) => {
     const r = box.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left - padL) / bw)));
-    const rows = spec.bars.concat(spec.lines || []).map((s) => s.values[i] == null ? '' : `<div><i class="sw" style="background:${s.color}"></i> ${esc(s.name)}: <b>${esc((spec.tipFmt || spec.fmt || fm)(s.values[i]))}</b></div>`).join('');
+    const rows = spec.bars.concat(spec.lines || []).map((s) => s.values[i] == null ? '' : `<div style="display:flex;align-items:center;gap:5px">${swatch(s, n <= 26)} ${esc(s.name)}: <b>${esc((spec.tipFmt || spec.fmt || fm)(s.values[i]))}</b></div>`).join('');
     tip.innerHTML = `<b>${esc((spec.tipLabels || spec.labels)[i])}</b>${rows}${spec.tipExtra ? spec.tipExtra(i) : ''}`;
     tip.style.display = 'block';
     const tx = e.clientX - r.left + 14; tip.style.left = (tx + tip.offsetWidth > W ? e.clientX - r.left - tip.offsetWidth - 14 : tx) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 20) + 'px';
@@ -336,7 +349,7 @@ const RANGES = [['fy', 'Financial year to date'], ['13', 'Last 13 weeks'], ['26'
 function renderWeekly(app){
   const keys = weekKeys();
   if (!keys.length){ app.innerHTML = emptyHtml('weekly'); wireEmpty(); return; }
-  const finished = keys.filter((k) => !S.xero.weeks[k].partial);
+  const finished = keys.filter((k) => !(weekFig(k) || {}).partial);
   let W = S.ui.week && keys.includes(S.ui.week) ? S.ui.week : (finished[finished.length - 1] || keys[keys.length - 1]);
   const HI = hoursIdx(), cur = weekFig(W), ly = weekFig(lyWeek(W)), hw = HI.weeks[W];
   const i13 = keys.indexOf(W), last13 = keys.slice(Math.max(0, i13 - 12), i13 + 1).map(weekFig);
@@ -352,6 +365,7 @@ function renderWeekly(app){
   const autos = [];
   autos.push(`Revenue ${fm(cur.revenue)} (Coastal Vintage ${fm(cur.cov)}, Coast Imports ${fm(cur.coi)})${ly ? ` vs ${fm(ly.revenue)} the same week last year (${fchg(chg(cur.revenue, ly.revenue))})` : ''}; 13-week average ${fm(avg13)}.`);
   autos.push(`Gross margin ${fp(cur.gpPct)} — gross profit ${fm(cur.gp)} on cost of sales ${fm(cur.cos)}${ly ? `; last year ${fp(ly.gpPct)}` : ''}.`);
+  if (cur.net != null) autos.push(`Net profit ${fm(cur.net)} (${fp(cur.revenue ? cur.net / cur.revenue : null)} of revenue) after operating expenses of ${fm(cur.opex)}${ly && ly.net != null ? `; same week last year ${fm(ly.net)}` : ''}.`);
   if (hw) autos.push(`Staff hours ${fh(hw.w)} worked${hw.l ? ` + ${fh(hw.l)} leave` : ''}; revenue per hour worked ${fm(rph, 2)}.`);
   leaveLines(hw, hw && hw.t).forEach((t) => autos.push(t));
   if (ytd && lyYtd && !lyMissing) autos.push(`FY to date ${fm(ytd.revenue)} vs ${fm(lyYtd.revenue)} the same weeks last FY (${fchg(chg(ytd.revenue, lyYtd.revenue))}).`);
@@ -359,7 +373,7 @@ function renderWeekly(app){
   // chart range
   const rk = S.ui.range === 'fy' ? keys.filter((k) => covFyOf(k) === fy && k <= W) : keys.filter((k) => k <= W).slice(-(+S.ui.range));
   const lbl = rk.map((k) => dShort(k)), sel = rk.indexOf(W), showLY = S.ui.showLY;
-  const sumNote = cur.partial ? `<span class="tag" style="background:var(--unconf-soft);color:var(--unconf)">WEEK TO DATE</span> Monday to ${dLong(S.xero.weeks[W].end)}` : '';
+  const sumNote = cur.partial ? `<span class="tag" style="background:var(--unconf-soft);color:var(--unconf)">WEEK TO DATE</span> Monday to ${dLong(wkEnd(W))}` : '';
   app.innerHTML = `
   <div class="bar">
     <h2>Weekly Dashboard</h2>
@@ -372,7 +386,7 @@ function renderWeekly(app){
     <label class="hchk"><input type="checkbox" id="sly" ${showLY ? 'checked' : ''}> Same weeks 12 months earlier</label>
     <span class="spacer"></span><button class="hbtn" id="call">Collapse / expand all</button>
   </div>
-  <div class="kpi-card coll" data-sec="wk-kpi"><div class="kpi-head sec-head">${secTog('wk-kpi')}<h2>Week ending ${dLong(W)}</h2> ${sumNote}<span class="asof">Mon ${dShort(S.xero.weeks[W].start)} – Sun ${dShort(W)} · ${covFyLong(fy)}</span></div>
+  <div class="kpi-card coll" data-sec="wk-kpi"><div class="kpi-head sec-head">${secTog('wk-kpi')}<h2>Week ending ${dLong(W)}</h2> ${sumNote}<span class="asof">Mon ${dShort(wkStart(W))} – Sun ${dShort(W)} · ${covFyLong(fy)}</span></div>
     <div class="kpi-grid">
       <div class="tile"><h3>Revenue</h3>
         ${kv('This week', fm(cur.revenue), 'big ' + cmpCls(cur.revenue, ly && ly.revenue, cur.partial), ly ? `same week last year ${fm(ly.revenue)} (${fchg(chg(cur.revenue, ly.revenue))})` : 'no last-year week yet')}
@@ -384,6 +398,11 @@ function renderWeekly(app){
         ${kv('Gross margin', fp(cur.gpPct), T.gpPct ? cmpCls(cur.gpPct, T.gpPct / 100, cur.partial) : cmpCls(cur.gpPct, ly && ly.gpPct, cur.partial), T.gpPct ? `target ${T.gpPct}%` : ly ? `last year ${fp(ly.gpPct)}` : '')}
         ${kv('Cost of sales', fm(cur.cos), '', 'stock, freight, packaging, workshop')}
         ${kv('FY to date margin', fp(ytd && ytd.gpPct), '', lyYtd ? `same weeks last FY ${fp(lyYtd.gpPct)}` : '')}</div>
+      ${cur.net != null ? `<div class="tile"><h3>Operating result</h3>
+        ${kv('Operating expenses', fm(cur.opex), '', cur.wages != null ? `incl. wages & super ${fm(cur.wages)}` : '')}
+        ${kv('Net profit', fm(cur.net), 'big ' + cmpCls(cur.net, ly && ly.net, cur.partial), ly && ly.net != null ? `same week last year ${fm(ly.net)}` : '')}
+        ${kv('Net margin', fp(cur.revenue ? cur.net / cur.revenue : null), cmpCls(cur.revenue ? cur.net / cur.revenue : null, ly && ly.net != null && ly.revenue ? ly.net / ly.revenue : null, cur.partial))}
+        ${ytd && ytd.net != null ? kv('Net profit FY to date', fm(ytd.net), cmpCls(ytd.net, lyYtd && !lyMissing ? lyYtd.net : null), lyYtd && lyYtd.net != null && !lyMissing ? `same weeks last FY ${fm(lyYtd.net)}` : '') : ''}</div>` : ''}
       <div class="tile"><h3>Staff hours</h3>
         ${hw ? kv('Hours worked', fh(hw.w), '', hw.l ? `+ ${fh(hw.l)} leave` : 'no leave') + kv('Revenue / hour worked', fm(rph, 2), T.revPerHour ? cmpCls(rph, +T.revPerHour) : cmpCls(rph, lyRph), T.revPerHour ? `target ${fm(+T.revPerHour, 2)}` : lyRph ? `last year ${fm(lyRph, 2)}` : '') + kv('Gross profit / hour', fm(hw.w ? cur.gp / hw.w : null, 2)) + kv('Staff this week', Object.values(hw.people).filter((p) => p.w).length)
               : kv('Hours worked', 'no timesheets', 'na', TS ? 'none for this week in the file' : 'Inputs › Staff timesheets')}</div>
@@ -427,11 +446,13 @@ function renderWeekly(app){
 }
 function notesBlue(keys, W){
   const issues = [];
-  if (S.xero.weeks[W] && S.xero.weeks[W].partial) issues.push(['This week isn’t over', 'Figures run Monday to the day Xero was read.', 'Fetch from Xero again after Sunday.']);
+  if ((weekFig(W) || {}).partial) issues.push(['This week isn’t over', 'Figures run Monday to the day the data was read.', 'Read it again after Sunday.']);
   if (!TS) issues.push(['No staff hours', 'Hours, leave and revenue per hour need the Xero Payroll timesheets.', `Inputs › Staff timesheets: read ${TS_FILE} from SharePoint or upload a timesheet CSV.`]);
   const age = Date.now() - (S.xero.lastFetch || 0);
   if (age > 36 * 3600000) issues.push(['Xero copy is ' + Math.round(age / 86400000) + ' day(s) old', 'Last read ' + when(S.xero.lastFetch) + '.', 'Press ↻ Fetch from Xero.']);
-  issues.push(['Weekly figures are by account', 'Revenue and cost of sales are the Coastal Vintage / Coast Imports accounts and the shop-stock (5-0xxx) accounts in Xero. Shared accounts (wages, rent, software …) can’t be split by account, so there is no weekly operating expense or net profit.', 'Monthly › net profit uses the class-filtered P&L upload.']);
+  const wf = weekFig(W) || {};
+  if (wf.src === 'script') issues.push(['Exact by class', `This week comes from ${CP_FILE} (Xero’s P&L filtered by Class, written by the daily script${CP.exportedAt ? ' at ' + CP.exportedAt.replace('T', ' ').slice(0, 16) : ''}).`, 'Read from SharePoint on Inputs for a newer copy.']);
+  else issues.push(['This week is by account', 'Revenue and cost of sales are the Coastal Vintage / Coast Imports and shop-stock (5-0xxx) accounts in Xero. Shared accounts (wages, rent, software …) can’t be split by account, so operating expenses and net profit need the class file.', `Inputs › Class P&L: read ${CP_FILE} from SharePoint (written by the daily script).`]);
   return `<div class="panel blue coll" data-sec="blue"><h3 class="sec-head">${secTog('blue')}Notes on these figures</h3><ul>${issues.map(([a, b, c]) => `<li><b>${esc(a)}</b> — ${esc(b)} <span class="muted">${esc(c)}</span></li>`).join('')}</ul></div>`;
 }
 
@@ -457,7 +478,7 @@ function renderMonthly(app){
   if (hm) autos.push(`Staff hours ${fh(hm.w)} worked${hm.l ? ` + ${fh(hm.l)} leave` : ''}; revenue per hour worked ${fm(rph, 2)}.`);
   leaveLines(hm, hm && hm.t).forEach((t) => autos.push(t));
   if (ytd && lyYtd) autos.push(`${covFyLong(fy)} to date ${fm(ytd.revenue)} vs ${fm(lyYtd.revenue)} for the same months of ${covFyLong(cmpFy)} (${fchg(chg(ytd.revenue, lyYtd.revenue))}).`);
-  const srcTag = (f) => !f ? '' : f.src === 'upload' ? 'class P&L upload (exact)' : f.partial ? 'Xero by account — month to date' : 'Xero by account';
+  const srcTag = (f) => !f ? '' : f.src === 'script' ? `${CP_FILE} — exact by class${f.partial ? ', month to date' : ''}` : f.src === 'upload' ? 'class P&L upload (exact)' : f.partial ? 'Xero by account — month to date' : 'Xero by account';
   const opexNa = `<span class="v na" title="Needs the Xero P&L filtered by Class = Coastal Vintage, Coast Imports (Inputs)">upload class P&L</span>`;
   const fySel = (id, cur0) => `<select class="fy" id="${id}">${fys.map((f) => `<option value="${f}" ${f === cur0 ? 'selected' : ''}>${covFyLong(f)}</option>`).join('')}</select>`;
   const cmpSel = `<span class="fy-vs">vs <select class="fy" id="mcmp">${fys.filter((f) => f !== fy).concat(fys.includes(fy - 1) ? [] : [fy - 1]).sort().map((f) => `<option value="${f === fy - 1 ? '' : f}" ${f === cmpFy ? 'selected' : ''}>${covFyLong(f)}</option>`).join('')}</select></span>`;
@@ -546,13 +567,20 @@ function defsPanel(which){
   <li><b>Revenue</b> — Xero accounts <i>Income - Coastal Vintage</i> and <i>Income - Coast Imports</i> (accrual). Coastal Vintage and Coast Imports only; Design Process is left out everywhere.</li>
   <li><b>Cost of sales</b> — the shop-stock accounts: Cost of Goods Sold, Opening Stock, Stock Purchases - Coastal Vintage, Freight - Coastal Vintage, Packaging, Workshop Exp, Less Closing Stock (and any account named for Coastal Vintage / Coast Imports). Gross profit = revenue − cost of sales.</li>
   <li><b>Weeks</b> run Monday to Sunday and are named by the Sunday; each is its own Xero P&L for those seven days. <b>Months</b> are calendar months. Financial year from 1 July.</li>
-  <li><b>Operating expenses / net profit</b> — only from the uploaded Xero Profit and Loss filtered by Class = Coastal Vintage, Coast Imports (exact). Xero’s connector has no class filter and shared accounts (wages, rent, software …) can’t be split by account.</li>
+  <li><b>Operating expenses / net profit / net margin</b> — from Xero’s Profit and Loss filtered by Class = Coastal Vintage, then Coast Imports: the daily script’s COV_PnL_v1.csv (weeks and months), else a class-filtered P&L you upload (months). Xero’s connector has no class filter and shared accounts (wages, rent, software …) can’t be split by account.</li>
   <li><b>Staff hours</b> — Xero Payroll timesheets (worked = every line that isn’t leave; leave = lines whose earnings / leave type names leave or a holiday). Staff on a Design Process pay calendar are left out unless ticked on Inputs.</li>
   <li><b>Forecast FY revenue</b> — an estimate: FY to date + the weeks left in the FY × the average of the last 13 weeks. Run rate = that average × 52.</li>
   <li>Colours: green / pink = better / worse than the same period last year (or the target, where one is set on Inputs); blue = not final (week or month to date).</li></ul></div>`;
 }
 
 /* ================================================================== INPUTS */
+const cpCount = () => { const w = Object.keys(CP.weeks || {}).length, m = Object.keys(CP.months || {}).length; return `${w} weeks · ${m} months`; };
+const cpStale = () => { const t = CP && (CP.exportedAtT || CP.storedAt); const d = t ? Math.floor((Date.now() - t) / 86400000) : 0; return d >= 3 ? d : 0; };
+function cpRecon(){
+  if (!CP) return '';
+  const rows = Object.keys(CP.months || {}).sort().filter((k) => S.xero.months[k] && S.xero.months[k].sum).slice(-6).map((k) => { const a = covSum(CP.months[k], true), b = S.xero.months[k].sum; return { k, a: a.revenue, b: b.revenue, d: a.revenue - b.revenue }; });
+  return rows.length ? `<table class="grid"><tr><th>Month</th><th class="r">Revenue by class</th><th class="r">Xero by account</th><th class="r">Difference</th></tr>${rows.map((r) => `<tr><td>${covMonthLabel(r.k)}</td><td class="r">${fm(r.a)}</td><td class="r">${fm(r.b)}</td><td class="r ${Math.abs(r.d) > 1 ? 'err' : 'okt'}">${fm(r.d)}</td></tr>`).join('')}</table><p>A difference: Coastal Vintage / Coast Imports sales coded to another account, or other income tagged to their class.</p>` : '';
+}
 function renderInputs(app){
   const x = S.xero, nW = Object.keys(x.weeks).length, nM = Object.keys(x.months).length, U = S.pnlUpload, HI = hoursIdx();
   const upMonths = U ? Object.keys(U.months || {}).sort() : [];
@@ -566,17 +594,25 @@ function renderInputs(app){
       <table class="grid"><tr><td>Organisation</td><td>${esc(x.orgName || '—')}</td></tr><tr><td>Weeks / months held</td><td>${nW} / ${nM}</td></tr><tr><td>Last read</td><td>${when(x.lastFetch)}</td></tr>${x.lastError ? `<tr><td>Last error</td><td class="err">${esc(x.lastError)}</td></tr>` : ''}</table>
       <div class="row">${xeroMcp ? `<button class="btn primary" data-xfetch>↻ Fetch from Xero</button><button class="btn" data-xfetch-all title="Re-read every week and month">Re-read everything</button><label style="font-size:12.5px"><input type="checkbox" id="xolder" ${S.xeroOlder ? 'checked' : ''}> also the FY before last</label>` : `<span class="muted">${xeroNote()}</span>`}</div></div>
 
-    <div class="itile"><h3>P&L by class (upload) <span class="st ${U && !U.rejected ? 'ok' : U ? 'no' : 'part'}">${U && !U.rejected ? upMonths.length + ' months' : U ? 'check' : 'optional'}</span></h3>
-      <p>For exact operating expenses and net profit. In Xero: <b>Accounting › Reports › Profit and Loss</b> → date range this FY (or last FY), <b>Compare: 11 periods, by month</b> → <b>Filter › Class: Coastal Vintage, Coast Imports</b> → Update → <b>Export › Excel</b>. Upload it here once a month; its finished months replace Xero’s by-account figures.</p>
+    <div class="itile"><h3>Class P&L file (daily script) <span class="st ${CP ? 'ok' : 'no'}">${CP ? cpCount() : 'none'}</span></h3>
+      <p><b>Exact operating expenses and net profit, weekly and monthly.</b> The daily Xero export script reads the Profit and Loss filtered by <b>Class</b> (Coastal Vintage, then Coast Imports) and writes <b>${CP_FILE}</b> to the SharePoint folder below. Periods in this file replace Xero’s by-account figures. See docs/COV_PNL_EXPORT_SPEC_v1.md.</p>
+      ${CP ? `<p><b>${esc(CP.name)}</b> · ${esc(CP.via || 'upload')} · read ${when(CP.storedAt)}${CP.exportedAt ? ` · written by the script ${esc(CP.exportedAt.replace('T', ' ').slice(0, 16))}` : ''}${CP.classes && CP.classes.length ? ` · ${esc(CP.classes.join(', '))}` : ''}</p>${(CP.problems || []).map((p) => `<p class="err">${esc(p)}</p>`).join('')}${cpStale() ? `<p class="err">The file is ${cpStale()} days old — check the daily script ran (its log: %LOCALAPPDATA%\\DPBankBalances\\run_log.txt).</p>` : ''}` : ''}
+      ${cpRecon()}
+      <table class="grid"><tr><td>SharePoint folder</td><td><input class="inp" style="width:100%;text-align:left" id="spfold" value="${esc(S.spFolder || SP_FOLDER_DEFAULT)}" title="Part of the folder's web address; a file there is chosen before one with the same name elsewhere"></td></tr></table>
+      ${S.sp.lastError ? `<p class="err">SharePoint: ${esc(S.sp.lastError)}</p>` : ''}${S.sp.lastRead ? `<p>Last read from SharePoint ${when(S.sp.lastRead)}</p>` : ''}
+      <div class="row">${spMcp ? `<button class="btn primary" data-sp>↻ Read from SharePoint</button><span class="muted" style="font-size:12px">reads ${CP_FILE} and ${TS_FILE}</span>` : `<span class="muted">${esc(xeroNote())}</span>`}</div>
+      <div class="drop" data-drop="cp">Or drop ${CP_FILE} here / <button class="btn" data-pick="cp">Upload file</button>${CP ? ` <button class="btn" data-clear="cp">Remove</button>` : ''}</div></div>
+
+    <div class="itile"><h3>P&L by class (manual upload) <span class="st ${U && !U.rejected ? 'ok' : U ? 'no' : 'part'}">${U && !U.rejected ? upMonths.length + ' months' : U ? 'check' : CP ? 'not needed' : 'optional'}</span></h3>
+      <p>Fallback while the daily script’s class file isn’t running (the script’s file wins where both have a month). In Xero: <b>Accounting › Reports › Profit and Loss</b> → date range this FY (or last FY), <b>Compare: 11 periods, by month</b> → <b>Filter › Class: Coastal Vintage, Coast Imports</b> → Update → <b>Export › Excel</b>. Upload it here once a month; its finished months replace Xero’s by-account figures.</p>
       ${U ? `<p><b>${esc(U.name)}</b> · ${when(U.storedAt)}${U.classLine ? ` · <i>${esc(U.classLine)}</i>` : ''}${upMonths.length ? ` · ${covMonthLabel(upMonths[0])} – ${covMonthLabel(upMonths[upMonths.length - 1])}` : ''}</p>${(U.problems || []).map((p) => `<p class="err">${esc(p)}</p>`).join('')}` : ''}
       ${recon.length ? `<table class="grid"><tr><th>Month</th><th class="r">Upload revenue</th><th class="r">Xero by account</th><th class="r">Difference</th></tr>${recon.slice(-6).map((r) => `<tr><td>${covMonthLabel(r.k)}</td><td class="r">${fm(r.up)}</td><td class="r">${fm(r.xe)}</td><td class="r ${Math.abs(r.d) > 1 ? 'err' : 'okt'}">${fm(r.d)}</td></tr>`).join('')}</table><p>A difference means Coastal Vintage / Coast Imports sales are coded to another account (or another class is coded to theirs).</p>` : ''}
       <div class="drop" data-drop="pnl">Drop the .xlsx / .csv here, or <button class="btn" data-pick="pnl">Upload file</button>${U ? ` <button class="btn" data-clear="pnl">Remove</button>` : ''}</div></div>
 
     <div class="itile"><h3>Staff timesheets (Xero Payroll) <span class="st ${TS ? 'ok' : 'no'}">${TS ? TS.entries.length + ' lines' : 'none'}</span></h3>
-      <p>Coastal Vintage / Coast Imports staff time is entered in Xero Payroll. The claude.ai Xero connector can’t read payroll, so the hours come from a CSV: <b>${TS_FILE}</b> written by the daily payroll export script to SharePoint › Business OA Dashboard › Input Data (see the repo’s docs/TIMESHEETS_EXPORT_SPEC_v1.md), or any timesheet CSV / Excel file with an employee, a date (or period start / end) and hours column.</p>
+      <p>Coastal Vintage / Coast Imports staff time is entered in Xero Payroll. The claude.ai Xero connector can’t read payroll, so the hours come from a CSV: <b>${TS_FILE}</b> written by the daily payroll export script to the same SharePoint folder as the class P&L file (see docs/TIMESHEETS_EXPORT_SPEC_v1.md), or any timesheet CSV / Excel file with an employee, a date (or period start / end) and hours column.</p>
       ${TS ? `<p><b>${esc(TS.name)}</b> · ${esc(TS.via || 'upload')} · ${when(TS.storedAt)} · ${TS.layout === 'period' ? 'by pay period (spread evenly over its days)' : 'by day'}</p>${(TS.problems || []).map((p) => `<p class="err">${esc(p)}</p>`).join('')}` : ''}
-      ${S.sp.lastError ? `<p class="err">SharePoint: ${esc(S.sp.lastError)}</p>` : ''}
-      <div class="row">${spMcp ? `<button class="btn primary" data-sp>↻ Read from SharePoint</button>` : ''}<button class="btn" data-pick="ts">Upload file</button>${TS ? '<button class="btn" data-clear="ts">Remove</button>' : ''}</div>
+      <div class="row"><button class="btn" data-pick="ts">Upload file</button>${TS ? '<button class="btn" data-clear="ts">Remove</button>' : ''}</div>
       <div class="drop" data-drop="ts">Drop a timesheet file here</div>
       ${HI.staff.length ? `<table class="grid"><tr><th>Count</th><th>Person</th><th>Pay calendar</th><th class="r">Hours (file)</th><th class="r">Last 4 weeks</th></tr>${HI.staff.map((s) => `<tr><td><input type="checkbox" data-staff="${esc(s.name)}" ${s.included ? 'checked' : ''}></td><td>${esc(s.name)}</td><td>${esc(s.cal || '—')}</td><td class="r">${fh(s.hours)}</td><td class="r">${fh(recent4.reduce((a, k) => a + (((HI.weeks[k] || {}).people || {})[s.name] ? HI.weeks[k].people[s.name].w : 0), 0))}</td></tr>`).join('')}</table><p>Untick anyone whose time isn’t Coastal Vintage / Coast Imports (Design Process pay calendars start unticked).</p>` : ''}</div>
 
@@ -609,7 +645,8 @@ function wireInputs(){
     d.ondragleave = () => d.classList.remove('over');
     d.ondrop = (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) takeFile(d.dataset.drop, f); };
   });
-  $$('[data-clear]').forEach((b) => { b.onclick = () => { if (b.dataset.clear === 'pnl') S.pnlUpload = null; else { TS = null; saveTs(); HX = null; } save(); render(); }; });
+  $$('[data-clear]').forEach((b) => { b.onclick = () => { const k = b.dataset.clear; if (k === 'pnl') S.pnlUpload = null; else if (k === 'cp'){ CP = null; saveCp(); } else { TS = null; saveTs(); HX = null; } save(); render(); }; });
+  const sf = $('#spfold'); if (sf) sf.onchange = () => { S.spFolder = sf.value.trim() || SP_FOLDER_DEFAULT; S.sp = {}; save(); toast('Saved — Read from SharePoint looks there first.'); };
   $$('[data-staff]').forEach((c) => { c.onchange = () => { S.staffChoices[c.dataset.staff] = c.checked; HX = null; save(); }; });
   $$('[data-t]').forEach((i) => { i.onchange = () => { const v = i.value.trim().replace(/[$,%\s]/g, ''); if (v === '' ) delete S.targets[i.dataset.t]; else if (isFinite(+v)) S.targets[i.dataset.t] = +v; else { toast('Type a number.'); return; } save(); toast('Saved.'); }; });
   $$('[data-export]').forEach((b) => { b.onclick = () => copyText(JSON.stringify({ app: 'COV-OBD', v: APP_VERSION, at: new Date().toISOString(), state: S }, null, 1)); });
@@ -634,11 +671,20 @@ function sheetJs(){
   if (window.XLSX) return Promise.resolve(window.XLSX);
   return sjsP || (sjsP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => { sjsP = null; rej(new Error('Excel reader didn’t load — save the report as CSV and upload that.')); }; document.head.appendChild(s); }));
 }
+function setCp(c, name, via){
+  const t = c.exportedAt ? Date.parse(c.exportedAt) : NaN;
+  CP = Object.assign(c, { name, via, storedAt: Date.now(), exportedAtT: isFinite(t) ? t : Date.now() }); saveCp();
+}
 async function takeFile(kind, file){
   busy('Reading ' + file.name + '…');
   try {
     const rows = await readTable(file);
-    if (kind === 'pnl'){
+    const head = ((rows || [])[0] || []).map((h) => String(h || '').toLowerCase().replace(/[^a-z]/g, ''));
+    if (kind === 'cp' || (kind === 'pnl' && head.includes('periodtype') && head.includes('class'))){
+      const c = covParseClassPnl(rows);
+      if (c.problems.length && !Object.keys(c.weeks).length && !Object.keys(c.months).length){ toast('Not used: ' + c.problems[0]); return; }
+      setCp(c, file.name, 'upload'); toast(`${file.name}: ${cpCount()}.`);
+    } else if (kind === 'pnl'){
       const p = covParsePnlRows(rows), n = Object.keys(p.months).length;
       const rejected = !n || p.problems.some((x) => /Design Process/.test(x));
       S.pnlUpload = { name: file.name, storedAt: Date.now(), classLine: p.classLine, months: p.months, problems: p.problems, rejected };
@@ -675,6 +721,8 @@ async function capsInit(){
       const perms = await window.claude.use('permissions').catch(() => null);
       const st = perms ? await perms.state('mcp:' + XERO_SERVER).catch(() => 'unavailable') : 'unavailable';
       if (st === 'granted' && Date.now() - (S.xero.lastFetch || 0) > 3 * 3600000) fetchXero({ auto: true });
+      const sp = perms ? await perms.state('mcp:' + SP_SERVER).catch(() => 'unavailable') : 'unavailable';
+      if (sp === 'granted' && Date.now() - (S.sp.lastRead || 0) > 3 * 3600000) readSharePoint({ auto: true });
     }
   } catch (e) { xeroChecked = true; headerStatus(); }
 }
@@ -730,31 +778,42 @@ async function fetchXero(opts){
     S.xero.lastError = msg; save(); if (!opts.auto) toast('Xero: ' + msg);
   } finally { xeroBusy = false; unbusy(); headerStatus(); render(); }
 }
-async function readSharePoint(){
+// v3: reads both COV files (the script's class P&L and the timesheets) from the chosen SharePoint folder (site Mark),
+// remembering each file's address; a file that isn't there is reported, the other is still read
+async function readSharePoint(opts){
+  opts = opts || {};
   if (!spMcp) return;
-  busy('Reading ' + TS_FILE + ' from SharePoint…');
+  if (!opts.auto) busy('Reading the COV files from SharePoint…');
+  const call = (tool, input) => spMcp.callTool(SP_SERVER, tool, input);
+  const txt = (r) => (r && Array.isArray(r.content) ? r.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n') : '') || (r && typeof r.payload === 'string' ? r.payload : '');
+  const hitsOf = (r) => { const out = []; (r && Array.isArray(r.content) ? r.content : []).forEach((b) => { if (b && b.type === 'text'){ try { [].concat(JSON.parse(b.text)).forEach((x) => { if (x && typeof x === 'object') out.push(x); }); } catch (e) {} } }); if (!out.length && r && r.payload && typeof r.payload === 'object') [].concat(r.payload).forEach((x) => { if (x && typeof x === 'object') out.push(x); }); return out; };
+  const readAll = async (u) => { let out = '', page = 1; for (let g = 0; g < 200; g++){ const lines = txt(await call('read_resource', page > 1 ? { uri: u, startPage: page } : { uri: u })).split(/\r?\n/); while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); const last = (lines[lines.length - 1] || '').trim(); let next = null; if (/^\[[^\]]*(page|truncated|startpage)[^\]]*\]$/i.test(last)){ const mm = last.match(/startPage=(\d+)/i); if (mm && !/last page/i.test(last)) next = +mm[1]; lines.pop(); } let chunk = lines; if (page > 1 && chunk.length) chunk = chunk.slice(1); /* the header repeats on later pages */ out += (out ? '\n' : '') + chunk.join('\n'); if (!next || next <= page) break; page = next; } return out; };
+  const dec = (u) => { try { return decodeURIComponent(u); } catch (e) { return String(u); } };
+  const folder = String(S.spFolder || SP_FOLDER_DEFAULT).toLowerCase();
+  const uris = S.sp.uris || {};
+  const find = async (file, ok) => {
+    if (uris[file]){ try { const t = await readAll(uris[file]); if (ok(t)) return t; } catch (e) {} }
+    const hits = hitsOf(await call('sharepoint_search', { query: file.replace(/\.csv$/i, ''), limit: 25, offset: 0 })).filter((h) => String(h.name || '').toLowerCase() === file.toLowerCase());
+    const hit = hits.find((h) => dec(h.webUrl || '').toLowerCase().includes(folder)) || hits[0];
+    if (!hit) return null;
+    const m = dec(hit.webUrl || '').match(/^https:\/\/[^/]+\/(?:sites|teams)\/[^/]+\/[^/]+\/(.+)$/);
+    const u = m && hit.driveId && !/(^|\/)Forms\/|\.aspx(\?|$)/i.test(m[1]) ? `file:///${hit.driveId}/${m[1]}` : hit.uri;
+    let t = await readAll(u);
+    if (!ok(t) && hit.uri && hit.uri !== u){ t = await readAll(hit.uri); uris[file] = hit.uri; } else uris[file] = u;
+    return t;
+  };
+  const msgs = [], errs = [];
   try {
-    const call = (tool, input) => spMcp.callTool(SP_SERVER, tool, input);
-    const txt = (r) => (r && Array.isArray(r.content) ? r.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n') : '') || (r && typeof r.payload === 'string' ? r.payload : '');
-    const hitsOf = (r) => { const out = []; (r && Array.isArray(r.content) ? r.content : []).forEach((b) => { if (b && b.type === 'text'){ try { [].concat(JSON.parse(b.text)).forEach((x) => { if (x && typeof x === 'object') out.push(x); }); } catch (e) {} } }); if (!out.length && r && r.payload && typeof r.payload === 'object') [].concat(r.payload).forEach((x) => { if (x && typeof x === 'object') out.push(x); }); return out; };
-    let uri = S.sp.uri || null, text = null;
-    const readAll = async (u) => { let out = '', page = 1; for (let g = 0; g < 80; g++){ const lines = txt(await call('read_resource', page > 1 ? { uri: u, startPage: page } : { uri: u })).split(/\r?\n/); while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); const last = (lines[lines.length - 1] || '').trim(); let next = null; if (/^\[[^\]]*(page|truncated|startpage)[^\]]*\]$/i.test(last)){ const mm = last.match(/startPage=(\d+)/i); if (mm && !/last page/i.test(last)) next = +mm[1]; lines.pop(); } out += (out ? '\n' : '') + lines.join('\n'); if (!next || next <= page) break; page = next; } return out; };
-    if (uri){ try { text = await readAll(uri); } catch (e) { text = null; } }
-    if (text == null || !covParseTimesheets(covCsvRows(text)).entries.length){
-      const dec = (u) => { try { return decodeURIComponent(u); } catch (e) { return String(u); } };
-      const hits = hitsOf(await call('sharepoint_search', { query: TS_FILE.replace(/\.csv$/i, ''), limit: 25, offset: 0 })).filter((h) => String(h.name || '').toLowerCase() === TS_FILE.toLowerCase());
-      const hit = hits.find((h) => /business oa dashboard\/input data\//i.test(dec(h.webUrl || ''))) || hits[0];
-      if (!hit) throw new Error(`${TS_FILE} wasn’t found in SharePoint. Until the payroll script writes it, upload a timesheet file.`);
-      const m = dec(hit.webUrl || '').match(/^https:\/\/[^/]+\/(?:sites|teams)\/[^/]+\/[^/]+\/(.+)$/);
-      uri = m && hit.driveId ? `file:///${hit.driveId}/${m[1]}` : hit.uri; text = await readAll(uri);
-    }
-    const t = covParseTimesheets(covCsvRows(text));
-    if (!t.entries.length) throw new Error(`${TS_FILE}: ${t.problems[0] || 'no hours'}`);
-    TS = { name: TS_FILE, storedAt: Date.now(), via: 'SharePoint', entries: t.entries, layout: t.layout, problems: t.problems }; HX = null; saveTs();
-    S.sp = { uri, lastRead: Date.now(), lastError: null }; save();
-    toast(`${TS_FILE}: ${t.entries.length} lines read.`);
-  } catch (e) { S.sp = Object.assign({}, S.sp, { lastError: (e && e.message) || String(e) }); save(); toast('SharePoint: ' + S.sp.lastError); }
-  finally { unbusy(); render(); }
+    const cpText = await find(CP_FILE, (t) => /periodtype/i.test(String(t).slice(0, 400)));
+    if (cpText == null) errs.push(`${CP_FILE} not found (is the daily script writing it?)`);
+    else { const c = covParseClassPnl(covCsvRows(cpText)); if (!Object.keys(c.weeks).length && !Object.keys(c.months).length) errs.push(`${CP_FILE}: ${c.problems[0] || 'empty'}`); else { setCp(c, CP_FILE, 'SharePoint'); msgs.push(`${CP_FILE}: ${cpCount()}`); } }
+    if (!opts.auto) busy('Reading ' + TS_FILE + '…');
+    const tsText = await find(TS_FILE, (t) => covParseTimesheets(covCsvRows(t)).entries.length > 0);
+    if (tsText == null) errs.push(`${TS_FILE} not found`);
+    else { const t = covParseTimesheets(covCsvRows(tsText)); if (!t.entries.length) errs.push(`${TS_FILE}: ${t.problems[0] || 'no hours'}`); else { TS = { name: TS_FILE, storedAt: Date.now(), via: 'SharePoint', entries: t.entries, layout: t.layout, problems: t.problems }; HX = null; saveTs(); msgs.push(`${TS_FILE}: ${t.entries.length} lines`); } }
+    S.sp = { uris, lastRead: Date.now(), lastError: errs.length ? errs.join(' · ') : null }; save();
+  } catch (e) { S.sp = Object.assign({}, S.sp, { uris, lastError: (e && e.message) || String(e) }); save(); errs.push(S.sp.lastError); }
+  finally { if (!opts.auto){ unbusy(); toast('SharePoint — ' + (msgs.concat(errs).join(' · ') || 'nothing read')); } render(); }
 }
 function headerStatus(busyMsg){
   const b = $('#xfetch'), st = $('#xstat');
@@ -778,8 +837,8 @@ function render(){
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
   const ban = $('#banner'), U = S.pnlUpload;
   const latestM = Object.keys(S.xero.months).filter((k) => !S.xero.months[k].partial).sort().pop();
-  const upOld = latestM && (!U || U.rejected || !(U.months || {})[latestM]);
-  ban.innerHTML = upOld && S.tab !== 'inputs' ? `${covMonthLabel(latestM)} has no class-filtered P&L yet, so its operating expenses and net profit aren’t known. <a href="#" data-goto="inputs">Upload it on Inputs</a>.` : '';
+  const upOld = latestM && (monthFig(latestM) || {}).net == null;
+  ban.innerHTML = S.tab === 'inputs' ? '' : upOld ? `${covMonthLabel(latestM)} has no class figures yet (the daily script’s ${CP_FILE}, or a class-filtered P&L upload), so its operating expenses and net profit aren’t known. <a href="#" data-goto="inputs">Inputs</a>.` : CP && cpStale() ? `${CP_FILE} was last written ${cpStale()} days ago — check the daily script. <a href="#" data-goto="inputs">Inputs</a>.` : '';
   ban.classList.toggle('show', !!ban.innerHTML);
   $$('[data-goto]', ban).forEach((a) => { a.onclick = (e) => { e.preventDefault(); S.tab = 'inputs'; save(); render(); }; });
   const app = $('#app');

@@ -16,6 +16,7 @@ release 83 — Dashboards v10), with the Coastal Vintage logo and the coastalvin
 | `scripts/build_v1.mjs` | `node scripts/build_v1.mjs` → inlines the core and the logo into the built page |
 | `tests/core.test.mjs` | Unit tests (`node --test tests/*.test.mjs`) — made-up figures only |
 | `tests/e2e_v1.py` | Browser test with a mock Xero connector and made-up files (`python3 tests/e2e_v1.py`) |
+| `docs/COV_PNL_EXPORT_SPEC_v1.md` | The class-filtered P&L the daily script writes (exact opex / net profit) |
 | `docs/TIMESHEETS_EXPORT_SPEC_v1.md` | What the daily payroll script must add so staff hours load from SharePoint |
 | `assets/` | Logo (original + white / blue cut-outs) |
 
@@ -25,7 +26,7 @@ release 83 — Dashboards v10), with the Coastal Vintage logo and the coastalvin
 |---|---|---|
 | Revenue (Coastal Vintage / Coast Imports) | Xero live P&L, accounts `Income - Coastal Vintage` (4-0100), `Income - Coast Imports` (4-0150) | Yes, while sales are coded to those accounts |
 | Cost of sales, gross profit | Xero live, shop-stock accounts 5-0000…5-0600 (COGS, Opening Stock, Stock Purchases, Freight, Packaging, Workshop Exp, Less Closing Stock) | Yes, same condition |
-| Operating expenses, net profit, wages % | Uploaded Xero **Profit and Loss filtered by Class = Coastal Vintage, Coast Imports** (monthly columns) | Yes — Xero's connector has no class filter and shared accounts (wages, rent, software …) can't be split by account |
+| Operating expenses, net profit, net margin, wages % | **v3:** `COV_PnL_v1.csv` from the daily script (Xero API P&L filtered by Class, weekly + monthly; docs/COV_PNL_EXPORT_SPEC_v1.md), read from the SharePoint folder in site Mark; fallback: an uploaded class-filtered P&L (monthly) | Yes — Xero's connector has no class filter and shared accounts (wages, rent, software …) can't be split by account |
 | Staff hours, leave, revenue per hour | Xero Payroll timesheets: `COV_Timesheets_v1.csv` from SharePoint (needs the script change in docs/) or an uploaded timesheet CSV / Excel | As entered in Xero |
 | Weekly | One Xero P&L per Monday–Sunday week (named by the Sunday), this FY and last FY | |
 | Monthly | Calendar months; an uploaded class P&L wins for months finished when it was uploaded; Inputs shows the upload vs Xero-by-account revenue difference per month | |
@@ -35,8 +36,8 @@ re-read only the current and last three weeks / recent months.
 
 ## Known gaps
 
-1. **Opex / net profit need the monthly upload** (by design of Xero's connector — see above). The banner says when the
-   latest month has none.
+1. **Opex / net profit need the class file** (`COV_PnL_v1.csv` from the daily script — script change pending) or the monthly
+   upload. The banner says when the latest month has neither, or the file is 3+ days old.
 2. **Staff hours need a file.** The payroll script doesn't yet write timesheets — see `docs/TIMESHEETS_EXPORT_SPEC_v1.md`
    (likely needs the `payroll.timesheets.read` scope re-consented). Until then, upload a timesheet export.
 3. Revenue is by account. If a Coastal Vintage sale is coded to the generic `Income` account (or a Design Process invoice to

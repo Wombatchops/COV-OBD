@@ -4,7 +4,7 @@ import json, math, os, sys, random
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = 'file://' + os.path.join(ROOT, 'COV_Overall_Business_Dashboard_v2.html')
+PAGE = 'file://' + os.path.join(ROOT, 'COV_Overall_Business_Dashboard_v3.html')
 OUT = os.path.join(ROOT, '.cache'); os.makedirs(OUT, exist_ok=True)
 
 MOCK = r"""
@@ -46,6 +46,21 @@ def timesheet_csv():
         d += dt.timedelta(days=1)
     p = os.path.join(OUT, 'demo_timesheets.csv'); open(p, 'w').write('\n'.join(rows)); return p
 
+def class_csv():
+    import datetime as dt
+    rows = ['PeriodType,PeriodKey,PeriodStart,PeriodEnd,Class,Section,AccountCode,AccountName,Amount,ExportedAt,ScriptVersion']
+    at = '2026-11-29T07:00:00'
+    we = dt.date(2026, 7, 5)
+    while we <= dt.date(2026, 11, 22):
+        st = we - dt.timedelta(days=6)
+        for cls, inc in (('Coastal Vintage', 11000), ('Coast Imports', 1500)):
+            rows.append(f'Week,{we},{st},{we},{cls},Income,4-0100,Income - {cls},{inc},{at},6')
+            rows.append(f'Week,{we},{st},{we},{cls},Cost of Sales,5-0200,Stock Purchases,{inc*0.4:.2f},{at},6')
+            rows.append(f'Week,{we},{st},{we},{cls},Operating Expenses,6-6000,Payroll Expenses - Wages,{inc*0.3:.2f},{at},6')
+        rows.append(f'Week,{we},{st},{we},Design Process,Income,4-0000,Income,999999,{at},6')
+        we += dt.timedelta(days=7)
+    p = os.path.join(OUT, 'COV_PnL_v1.csv'); open(p, 'w').write('\n'.join(rows)); return p
+
 def pnl_csv():
     rows = ['Profit and Loss', 'Demo Org', 'For the 4 months ended 31 October 2026', 'Class is Coastal Vintage, Coast Imports', '',
             'Account,Jul 2026,Aug 2026,Sep 2026,Oct 2026', 'Trading Income', 'Income - Coastal Vintage,40000,42000,45000,50000', 'Income - Coast Imports,5000,6000,6500,7000',
@@ -83,17 +98,26 @@ with sync_playwright() as pw:
     check(pg.evaluate('window.__calls') - before < 8, f"refetch made {pg.evaluate('window.__calls') - before} calls")
     with pg.expect_file_chooser() as fc: pg.click('[data-pick="ts"]')
     fc.value.set_files(timesheet_csv()); pg.wait_for_timeout(1500)
-    check('lines' in pg.inner_text('.itile:nth-child(3) .st').lower(), 'timesheets loaded')
+    check('lines' in pg.inner_text('.itile:nth-child(4) .st').lower(), 'timesheets loaded')
     check(not pg.is_checked('[data-staff="Drew Drafter"]'), 'DP calendar person unticked')
     with pg.expect_file_chooser() as fc: pg.click('[data-pick="pnl"]')
     fc.value.set_files(pnl_csv()); pg.wait_for_timeout(1500)
-    check('4 months' in pg.inner_text('.itile:nth-child(2) .st').lower(), 'class P&L upload read')
+    check('4 months' in pg.inner_text('.itile:nth-child(3) .st').lower(), 'class P&L upload read')
+    with pg.expect_file_chooser() as fc: pg.click('[data-pick="cp"]')
+    fc.value.set_files(class_csv()); pg.wait_for_timeout(1500)
+    check('weeks' in pg.inner_text('.itile:nth-child(2) .st').lower(), 'class P&L script file read')
     pg.fill('[data-t="gpPct"]', '55'); pg.press('[data-t="gpPct"]', 'Tab')
     pg.screenshot(path=os.path.join(OUT, 'inputs.png'), full_page=True)
     pg.click('[data-tab=weekly]'); pg.wait_for_timeout(800)
     txt = pg.inner_text('#app')
     check('Week ending' in txt and 'Revenue / hour worked' in txt, 'weekly tiles render')
-    check(pg.locator('#ch-rev svg rect').count() > 20, 'weekly revenue chart has bars')
+    check(pg.locator('#ch-rev .chart-box svg rect').count() > 20, 'weekly revenue chart has bars')
+    pg.click('#wl'); pg.wait_for_timeout(400)
+    txt = pg.inner_text('#app')
+    check('OPERATING RESULT' in txt.upper() and '$3,750' in txt, 'weekly operating result from class file (net $3,750)')
+    check('999' not in txt.replace('$9,99', ''), 'Design Process class rows ignored')
+    check(pg.locator('#ch-rev .lg svg line[stroke-dasharray]').count() >= 1, 'dashed line drawn dashed in legend')
+    check(pg.locator('#ch-rev .lg svg line:not([stroke-dasharray])').count() >= 1, 'solid line drawn solid in legend')
     pg.screenshot(path=os.path.join(OUT, 'weekly.png'), full_page=True)
     pg.click('#wp'); pg.wait_for_timeout(300); check('Week ending' in pg.inner_text('#app'), 'previous week')
     pg.click('[data-tab=monthly]'); pg.wait_for_timeout(800)
